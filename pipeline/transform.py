@@ -203,7 +203,7 @@ AGGREGATE_COLUMNS = [
     "report_vintage",
     "avg_price_ngn",
     "source_file_id",
-]  # copy the real order from your fact_fuel_price_aggregate migration
+]
 
 
 def build_aggregates(report, *, product_code: str, source_file_id: int) -> pd.DataFrame:
