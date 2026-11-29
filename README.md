@@ -186,5 +186,5 @@ Price data comes from the National Bureau of Statistics, Nigeria. This project i
  
 ## Licence
  
-_Add a licence for your code here (for example MIT)._
+MIT
  
