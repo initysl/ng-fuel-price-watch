@@ -1,6 +1,6 @@
 # Nigeria Petrol Price Watch
  
-[![CI](https://github.com/<your-username>/ng-fuel-price-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-username>/ng-fuel-price-watch/actions/workflows/ci.yml)
+[![CI](https://github.com/initysl/ng-fuel-price-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-username>/ng-fuel-price-watch/actions/workflows/ci.yml)
  
 A data pipeline that turns the National Bureau of Statistics (NBS) monthly petrol price reports into a clean, versioned, state-by-state price history in Postgres.
  
