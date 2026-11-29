@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 import pandas as pd
 
@@ -123,13 +124,20 @@ def check_unique_states(mapped: pd.DataFrame) -> pd.DataFrame:
 # Stage 5: metadata
 
 
-STATE_COLUMNS = ["product_code", "state_code", "price_month", "avg_price_ngn", "source_file_id"]
+STATE_COLUMNS = [
+    "product_code",
+    "state_code",
+    "report_vintage",
+    "price_month",
+    "avg_price_ngn",
+    "source_file_id",
+]
 
 
 def add_metadata(
-    df, *, product_code: str, report_vintage: str, source_file_id: int
+    df, *, product_code: str, report_vintage: date, source_file_id: int
 ) -> pd.DataFrame:
-    """Add the product code and source file ID to the mapped table.
+    """Add the product code,report_vintage, and source file ID to the mapped table.
 
     Returns a new DataFrame with the columns in the order of fact table.
     """
@@ -156,3 +164,29 @@ def national_rows(national: pd.DataFrame) -> pd.DataFrame:
     long = to_long(national)
     clean = clean_prices(long)
     return clean.drop(columns="label_raw").assign(level="national", area="Nigeria")
+
+
+class UnknownZoneError(ValueError):
+    """A zone label isn't one of the six geopolitical zones. Lists every unknown label once."""
+
+
+def zone_rows(zones: pd.DataFrame, report_month: date) -> pd.DataFrame:
+    """Turn the 6 zone rows into aggregate rows: ``price_month | avg_price_ngn | level | area``."""
+    renamed = zones.rename(columns={"zone_raw": "label_raw"}).assign(price_month=report_month)
+    clean = clean_prices(renamed)
+
+    areas = clean["label_raw"].map(normalise_state_name).map(ZONE_NAMES)
+    unknown = areas.isna()
+    if unknown.any():
+        labels = dict.fromkeys(clean.loc[unknown, "label_raw"])  # each label once, in file order
+        lines = [f"  {label!r} (normalised: {normalise_state_name(label)!r})" for label in labels]
+        raise UnknownZoneError(f"{len(labels)} zone label(s) not recognised:\n" + "\n".join(lines))
+
+    if not areas.is_unique:
+        repeated = sorted(areas[areas.duplicated()].unique())
+        raise DuplicateKeyError(
+            f"{len(repeated)} zone label(s) appear more than once:\n"
+            + "\n".join(f"  {label!r}" for label in repeated)
+        )
+
+    return clean.drop(columns="label_raw").assign(level="zone", area=areas)
