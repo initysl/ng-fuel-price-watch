@@ -118,3 +118,41 @@ def check_unique_states(mapped: pd.DataFrame) -> pd.DataFrame:
             + "\n".join(lines)
         )
     return mapped
+
+
+# Stage 5: metadata
+
+
+STATE_COLUMNS = ["product_code", "state_code", "price_month", "avg_price_ngn", "source_file_id"]
+
+
+def add_metadata(
+    df, *, product_code: str, report_vintage: str, source_file_id: int
+) -> pd.DataFrame:
+    """Add the product code and source file ID to the mapped table.
+
+    Returns a new DataFrame with the columns in the order of fact table.
+    """
+    return df.assign(
+        product_code=product_code, report_vintage=report_vintage, source_file_id=source_file_id
+    )[STATE_COLUMNS]
+
+
+# Stage 6: aggregate rows
+
+
+ZONE_NAMES = {
+    "north central": "North Central",
+    "north east": "North East",
+    "north west": "North West",
+    "south east": "South East",
+    "south south": "South South",
+    "south west": "South West",
+}
+
+
+def national_rows(national: pd.DataFrame) -> pd.DataFrame:
+    """Turn the AVERAGE row into 3 national rows for the aggregate fact table."""
+    long = to_long(national)
+    clean = clean_prices(long)
+    return clean.drop(columns="label_raw").assign(level="national", area="Nigeria")
