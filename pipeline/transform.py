@@ -190,3 +190,29 @@ def zone_rows(zones: pd.DataFrame, report_month: date) -> pd.DataFrame:
         )
 
     return clean.drop(columns="label_raw").assign(level="zone", area=areas)
+
+
+# Stage 6: aggregate rows
+
+
+AGGREGATE_COLUMNS = [
+    "product_code",
+    "level",
+    "area",
+    "price_month",
+    "report_vintage",
+    "avg_price_ngn",
+    "source_file_id",
+]  # copy the real order from your fact_fuel_price_aggregate migration
+
+
+def build_aggregates(report, *, product_code: str, source_file_id: int) -> pd.DataFrame:
+    """Build the 9 rows for ``core.fact_fuel_price_aggregate``: 3 national + 6 zone."""
+    national = national_rows(report.national)
+    zones = zone_rows(report.zones, report.report_month)
+    stacked = pd.concat([national, zones], ignore_index=True)
+    return stacked.assign(
+        product_code=product_code,
+        report_vintage=report.report_month,
+        source_file_id=source_file_id,
+    )[AGGREGATE_COLUMNS]
