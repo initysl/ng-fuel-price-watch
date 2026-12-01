@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
@@ -216,3 +217,32 @@ def build_aggregates(report, *, product_code: str, source_file_id: int) -> pd.Da
         report_vintage=report.report_month,
         source_file_id=source_file_id,
     )[AGGREGATE_COLUMNS]
+
+
+# Finialize step 5
+
+
+@dataclass(frozen=True)
+class TransformedReport:
+    states: pd.DataFrame  # 111 rows, shaped like core.fact_fuel_price_state
+    aggregates: pd.DataFrame  # 9 rows, shaped like core.fact_fuel_price_aggregate
+
+
+def transform_report(
+    report, aliases: dict[str, str], *, product_code: str, source_file_id: int
+) -> TransformedReport:
+    """Transform a RawReport into the two fact tables.
+
+    Raises BadPriceError, UnknownStateError, DuplicateKeyError, or UnknownZoneError
+    if any of the checks fail.
+    """
+    states = clean_prices(to_long(report.states))
+    states = check_unique_states(map_states(states, aliases))
+    states = add_metadata(
+        states,
+        product_code=product_code,
+        report_vintage=report.report_month,  # same source as build_aggregates
+        source_file_id=source_file_id,
+    )
+    aggregates = build_aggregates(report, product_code=product_code, source_file_id=source_file_id)
+    return TransformedReport(states, aggregates)

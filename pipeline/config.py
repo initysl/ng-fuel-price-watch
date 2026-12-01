@@ -18,3 +18,11 @@ DATABASE_URL = os.getenv("DATABASE_URL", "")
 NBS_PMS_CATALOGUE_URL = (
     "https://microdata.nigerianstat.gov.ng/index.php/catalog/157/related-materials"
 )
+
+
+EXPECTED_STATES = 37
+PRICE_MIN, PRICE_MAX = 300.0, 5000.0
+PRICE_TOLERANCE = 0.01
+MOM_MAX_CHANGE = 0.40
+REVISION_MAX_STATES = 3
+ZONE_MISMATCH_ERROR_AT = 2

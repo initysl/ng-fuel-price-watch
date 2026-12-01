@@ -12,6 +12,7 @@ from pipeline.transform import (
     ZONE_NAMES,
     BadPriceError,
     DuplicateKeyError,
+    TransformedReport,
     UnknownStateError,
     UnknownZoneError,
     add_metadata,
@@ -22,6 +23,7 @@ from pipeline.transform import (
     national_rows,
     normalise_state_name,
     to_long,
+    transform_report,
     zone_rows,
 )
 
@@ -382,3 +384,55 @@ def test_build_aggregates_passes_errors_through():
 
     with pytest.raises(UnknownZoneError):
         build_aggregates(report, product_code="PMS", source_file_id=7)
+
+
+def report_with(*state_rows) -> SimpleNamespace:
+    return SimpleNamespace(
+        states=wide_table(*state_rows),
+        national=wide_table(["AVERAGE", 1027.76, 1532.93, 1596.25]),
+        zones=zone_table(*ZONES),
+        report_month=MAY,
+    )
+
+
+def test_transform_report_gives_both_fact_table_shapes():
+    report = report_with(["Lagos", 1.0, 2.0, 3.0], ["Abuja", 4.0, 5.0, 6.0])
+
+    result = transform_report(report, ALIASES, product_code="PMS", source_file_id=7)
+
+    assert isinstance(result, TransformedReport)
+    assert len(result.states) == 2 * 3
+    assert len(result.aggregates) == 9
+    assert list(result.states.columns) == STATE_COLUMNS
+    assert list(result.aggregates.columns) == AGGREGATE_COLUMNS
+
+
+def test_transform_report_uses_one_vintage_and_one_file_for_both_tables():
+    result = transform_report(
+        report_with(["Lagos", 1.0, 2.0, 3.0]), ALIASES, product_code="PMS", source_file_id=7
+    )
+
+    for table in (result.states, result.aggregates):
+        assert set(table["report_vintage"]) == {MAY}
+        assert set(table["source_file_id"]) == {7}
+
+
+def test_transform_report_stops_on_an_unknown_state():
+    with pytest.raises(UnknownStateError):
+        transform_report(
+            report_with(["Atlantis", 1.0, 2.0, 3.0]), ALIASES, product_code="PMS", source_file_id=7
+        )
+
+
+def test_transform_report_stops_on_clashing_labels():
+    report = report_with(["Abuja", 1.0, 2.0, 3.0], ["FCT", 1.0, 2.0, 3.0])
+
+    with pytest.raises(DuplicateKeyError):
+        transform_report(report, CLASHING, product_code="PMS", source_file_id=7)
+
+
+def test_transform_report_stops_on_a_bad_price():
+    with pytest.raises(BadPriceError):
+        transform_report(
+            report_with(["Lagos", "n/a", 2.0, 3.0]), ALIASES, product_code="PMS", source_file_id=7
+        )
