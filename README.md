@@ -2,7 +2,7 @@
  
 [![CI](https://github.com/initysl/ng-fuel-price-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/initysl/ng-fuel-price-watch/actions/workflows/ci.yml)
  
-A data pipeline that turns the National Bureau of Statistics (NBS) monthly petrol price reports into a clean, versioned, state-by-state price history in Postgres.
+A data pipeline that turns the National Bureau of Statistics (NBS) monthly petrol price reports into a clean, versioned, state-by-state price history.
  
 > **Status:** in progress. Acquire and extract are done, transform is nearly done, and validate, load, marts and the dashboard are next. See [Roadmap](#roadmap).
 >
