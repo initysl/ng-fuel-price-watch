@@ -76,3 +76,20 @@ def load_seeds(engine: Engine, seeds_dir: Path = config.SEEDS_DIR) -> dict[str, 
                 log.warning("%s has %d rows but %s has %d", table, in_db, file_name, len(rows))
             counts[table] = in_db
     return counts
+
+
+MART_VIEWS = [  # dependency order: later views read earlier ones
+    "fuel_price_latest",
+    "state_monthly",
+    "zone_monthly",
+    "price_spread",
+    "persistence_12m",
+    "revisions",
+]
+
+
+def apply_marts(engine: Engine, mart_dir: Path = config.SQL_DIR / "marts") -> None:
+    """(Re)create the mart views. Plain views, so there is nothing to refresh after a load."""
+    with engine.begin() as conn:
+        for name in MART_VIEWS:
+            conn.execute(text((mart_dir / f"{name}.sql").read_text()))

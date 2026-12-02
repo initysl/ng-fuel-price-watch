@@ -1,11 +1,11 @@
-"""Create schemas/tables and load seeds. Safe to run any number of times.
+"""Create schemas/tables, load seeds and create the mart views. Safe to run any number of times.
 
 Usage: python -m pipeline.setup
 """
 
 import logging
 
-from pipeline.db import get_engine, load_seeds, run_migrations
+from pipeline.db import MART_VIEWS, apply_marts, get_engine, load_seeds, run_migrations
 
 
 def main() -> None:
@@ -14,11 +14,13 @@ def main() -> None:
     try:
         ran = run_migrations(engine)
         counts = load_seeds(engine)
+        apply_marts(engine)  # last: the views read the core tables
     finally:
         engine.dispose()
     print(f"migrations: {', '.join(ran)}")
     for table, n in counts.items():
         print(f"{table}: {n} rows")
+    print(f"marts: {', '.join(MART_VIEWS)}")
 
 
 if __name__ == "__main__":
