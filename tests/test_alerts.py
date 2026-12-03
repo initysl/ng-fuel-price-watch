@@ -284,4 +284,3 @@ def test_notify_never_raises_when_sending_fails(monkeypatch, caplog, error):
 
     assert notify(Email("s", "b")) is False  # the run carries on
     assert "Could not send alert" in caplog.text
-
