@@ -1,3 +1,4 @@
+-- batch ingestion.
 -- raw.ingestion_log: one row per source file per processing attempt.
 -- Created before core because the fact tables reference it (source_file_id).
 CREATE TABLE IF NOT EXISTS raw.ingestion_log (

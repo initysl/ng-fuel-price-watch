@@ -93,3 +93,8 @@ def apply_marts(engine: Engine, mart_dir: Path = config.SQL_DIR / "marts") -> No
     with engine.begin() as conn:
         for name in MART_VIEWS:
             conn.execute(text((mart_dir / f"{name}.sql").read_text()))
+
+def set_web_reader_password(engine: Engine, password: str) -> None:
+    """Set the web_reader role's password. Used by tests and by the migration."""
+    with engine.begin() as conn:
+        conn.execute(text("ALTER ROLE web_reader WITH PASSWORD :password"), {"password": password})
