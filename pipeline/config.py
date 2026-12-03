@@ -26,3 +26,14 @@ PRICE_TOLERANCE = 0.01
 MOM_MAX_CHANGE = 0.40
 REVISION_MAX_STATES = 3
 ZONE_MISMATCH_ERROR_AT = 2
+# Email alerts (Step 10). Leave unset to skip alerts: the pipeline still runs.
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
+ALERT_TO = os.getenv("ALERT_TO")
+ALERT_FROM = os.getenv("ALERT_FROM")
+
+# Freshness (Step 10)
+RELEASE_LAG_DAYS = 25
+FRESHNESS_GRACE_DAYS = 45

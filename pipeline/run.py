@@ -5,11 +5,13 @@
 
 Pure core, thin shell: extract, transform and validate decide; this module only talks to the
 database and the file system, and calls them in order. It stops at the first failure, because
-later files are compared with earlier ones.
+later files are compared with earlier ones. ``process`` returns a RunResult, which the Prefect
+flow (pipeline/flows/monthly.py) turns into an email.
 """
 
 import argparse
 import sys
+from datetime import date
 
 import pandas as pd
 from sqlalchemy import text
@@ -18,6 +20,14 @@ from pipeline.acquire import RawFileModifiedError, pending_files, verify_raw_fil
 from pipeline.db import get_engine
 from pipeline.extract.excel import extract_report
 from pipeline.load import load_report, mark_failed
+from pipeline.results import (
+    FAILED,
+    LOADED,
+    VALIDATED,
+    FileOutcome,
+    RunResult,
+    summarise_report,
+)
 from pipeline.transform import transform_report
 from pipeline.validate import ERROR, WARN, has_errors, validate_report
 
@@ -36,6 +46,13 @@ def read_zone_of(engine) -> dict[str, str]:
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT state_code, zone FROM core.dim_state")).mappings()
         return {r["state_code"]: r["zone"] for r in rows}
+
+
+def read_state_names(engine) -> dict[str, str]:
+    """state_code -> state name, for the success email."""
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT state_code, state_name FROM core.dim_state")).mappings()
+        return {r["state_code"]: r["state_name"] for r in rows}
 
 
 def read_earlier_editions(engine, pending) -> pd.DataFrame:
@@ -80,24 +97,43 @@ def error_summary(findings) -> str:
     return "validation failed:\n" + "\n".join(lines)
 
 
-def fail(engine, pending, message: str, *, dry_run: bool) -> int:
+def failed_outcome(pending, message: str) -> FileOutcome:
+    return FileOutcome(
+        file_name=pending.file_name,
+        report_month=pending.report_vintage,
+        status=FAILED,
+        error=message,
+    )
+
+
+def fail(engine, pending, message: str, *, dry_run: bool) -> FileOutcome:
     """Report a failed file. Unless dry-running, record it in the log so the reason is kept."""
     print(f"FAILED {pending.file_name}: {message}")
     if not dry_run:
         mark_failed(engine, pending.file_id, message)
-    return 1
+    return failed_outcome(pending, message)
 
 
-def process(engine, *, dry_run: bool) -> int:
+def process(engine, *, dry_run: bool) -> RunResult:
     aliases, zone_of = read_aliases(engine), read_zone_of(engine)
+    state_names = read_state_names(engine)
 
     # Oldest report month first: the history rules compare each file with the ones before it.
-    files = sorted(pending_files(engine), key=lambda f: f.report_vintage)  # type: ignore
+    files = sorted(
+        pending_files(engine),
+        key=lambda f: (f.report_vintage is None, f.report_vintage or date.min),
+    )
     if not files:
         print("Nothing pending.")
-        return 0
+        return RunResult(())
 
+    outcomes: list[FileOutcome] = []
     for pending in files:
+        if pending.report_vintage is None:
+            message = "ValueError: pending file has no report month"
+            outcomes.append(fail(engine, pending, message, dry_run=dry_run))
+            break
+
         # In a dry run nothing is loaded, so only files loaded by earlier runs are compared.
         earlier = read_earlier_editions(engine, pending)
         try:
@@ -105,9 +141,12 @@ def process(engine, *, dry_run: bool) -> int:
         except RawFileModifiedError as exc:
             # The file must be restored, not marked failed: leave its log row as it is.
             print(f"FAILED {pending.file_name}: {exc}")
-            return 1
+            outcomes.append(failed_outcome(pending, f"{type(exc).__name__}: {exc}"))
+            break
         except ValueError as exc:  # layout, price, state, duplicate, zone, month mismatch
-            return fail(engine, pending, f"{type(exc).__name__}: {exc}", dry_run=dry_run)
+            message = f"{type(exc).__name__}: {exc}"
+            outcomes.append(fail(engine, pending, message, dry_run=dry_run))
+            break
         # Anything else is a bug: let it raise with its traceback.
 
         errors = sum(f.severity == ERROR for f in findings)
@@ -121,8 +160,10 @@ def process(engine, *, dry_run: bool) -> int:
             print(f"  {finding.severity} [{finding.rule}] {finding.message}")
 
         if has_errors(findings):
-            return fail(engine, pending, error_summary(findings), dry_run=dry_run)
+            outcomes.append(fail(engine, pending, error_summary(findings), dry_run=dry_run))
+            break
 
+        rows = 0
         if not dry_run:
             rows = load_report(
                 engine,
@@ -135,7 +176,18 @@ def process(engine, *, dry_run: bool) -> int:
             )
             print(f"  loaded {rows} rows")
 
-    return 0
+        outcomes.append(
+            FileOutcome(
+                file_name=pending.file_name,
+                report_month=pending.report_vintage,
+                status=VALIDATED if dry_run else LOADED,
+                rows_loaded=rows,
+                findings=tuple(findings),  # no ERRORs here, so these are the WARNs
+                summary=summarise_report(result.states, pending.report_vintage, state_names),
+            )
+        )
+
+    return RunResult(tuple(outcomes))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,9 +197,10 @@ def main(argv: list[str] | None = None) -> int:
 
     engine = get_engine()
     try:
-        return process(engine, dry_run=args.dry_run)
+        result = process(engine, dry_run=args.dry_run)
     finally:
         engine.dispose()
+    return 0 if result.ok else 1
 
 
 if __name__ == "__main__":
