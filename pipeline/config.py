@@ -37,4 +37,4 @@ ALERT_FROM = os.getenv("ALERT_FROM")
 # Freshness (Step 10)
 RELEASE_LAG_DAYS = 25
 FRESHNESS_GRACE_DAYS = 45
-WEB_READER_PASSWORD = os.getenv("WEB_READER_PASSWORD", "change-me")  # for the mart web_reader role
+WEB_READER_PASSWORD = os.getenv("WEB_READER_PASSWORD")

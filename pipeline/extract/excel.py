@@ -170,7 +170,7 @@ def extract_report(path: Path) -> RawReport:
         file_name=name,
         sheet_name=sheet,
         header_row=h + 1,
-        months=months, # type: ignore
+        months=months,  # type: ignore
         states=pd.DataFrame([_price_row(rows[i], i + 1, name) for i in body], columns=columns),
         national=pd.DataFrame([_price_row(rows[avg], avg + 1, name)], columns=columns),
         zones=_zone_block(rows, name),

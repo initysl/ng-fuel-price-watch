@@ -94,7 +94,22 @@ def apply_marts(engine: Engine, mart_dir: Path = config.SQL_DIR / "marts") -> No
         for name in MART_VIEWS:
             conn.execute(text((mart_dir / f"{name}.sql").read_text()))
 
-def set_web_reader_password(engine: Engine, password: str) -> None:
-    """Set the web_reader role's password. Used by tests and by the migration."""
+
+def set_web_reader_password(engine: Engine, password: str, *, role: str = "web_reader") -> None:
+    """Give the web_reader role its login password, from an environment variable, never a file."""
+    if len(password) < 12:
+        raise ValueError("WEB_READER_PASSWORD must be at least 12 characters")
     with engine.begin() as conn:
-        conn.execute(text("ALTER ROLE web_reader WITH PASSWORD :password"), {"password": password})
+        conn.execute(
+            text(
+                "SELECT set_config('app.role_name', :role, true), "
+                "set_config('app.role_password', :pw, true)"
+            ),
+            {"role": role, "pw": password},
+        )
+        conn.execute(
+            text(
+                "DO $$ BEGIN EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', "
+                "current_setting('app.role_name'), current_setting('app.role_password')); END $$"
+            )
+        )
