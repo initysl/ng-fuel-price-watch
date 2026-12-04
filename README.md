@@ -4,11 +4,11 @@
  
 A data pipeline that turns the National Bureau of Statistics (NBS) monthly petrol price reports into a clean, versioned, state-by-state price history.
  
-> **Status:** in progress. Acquire and extract are done, transform is nearly done, and validate, load, marts and the dashboard are next. See [Roadmap](#roadmap).
+> **Status:** the PMS petrol pipeline, database marts and website are implemented. Diesel, kerosene and LPG ingestion are planned. See the [project guide](docs/PROJECT_GUIDE.md) for a plain-English walkthrough.
 >
-> **Live dashboard:** _coming soon_
+> **Dashboard:** available when running the web app locally; a public deployment is not configured.
  
-<!-- Add a dashboard screenshot here once Step 11 is done -->
+<!-- Add a dashboard screenshot here when one is ready -->
  
 ---
  
@@ -55,9 +55,12 @@ Three database layers:
  
 | Layer | Contents |
 |---|---|
-| `raw` | `ingestion_log`: one row per file, with its SHA-256 hash and status. The original files are kept and never edited. |
+| `raw` | Original workbooks are kept under `landing/raw/`; `ingestion_log` records each file's SHA-256 hash and processing status, and validation findings are retained. |
 | `core` | Dimensions (`dim_state`, `dim_product`, `state_alias`) and two fact tables: state prices and aggregate (national and zone) prices. |
-| `mart` | Views for questions people ask: latest prices, rankings, zone averages, price spread. The dashboard reads only these. |
+| `mart` | SQL views for questions people ask: latest prices, rankings, zone averages and price spread. The dashboard reads these through a read-only database account. |
+
+For a beginner-friendly explanation of how a report moves through these layers, how to run the
+pipeline, and what's planned for diesel, kerosene and LPG, read the [project guide](docs/PROJECT_GUIDE.md).
  
 ## Data model
  
@@ -146,13 +149,13 @@ pipeline/
 sql/               schemas, tables and mart views
 seeds/             dim_state.csv, state_alias.csv, dim_product.csv
 tests/
-docs/              decisions.md and the data dictionary
+docs/              project guide, pipeline approach and design decisions
 notebooks/         exploration only
 ```
  
 ## Findings
  
-_Coming once the marts are built._ Candidates:
+Initial observations from the loaded data:
  
 - Petrol rose from ₦1,034.76 in January 2026 to ₦1,596.25 in May 2026 (national average), and the cheapest and most expensive states changed along the way.
 - The unusually wide spread between states in early 2025.
@@ -167,19 +170,11 @@ _Coming once the marts are built._ Candidates:
 - The published January 2025 North Central zone figure doesn't match the mean of its states. It is treated as an NBS arithmetic error, and the pipeline records a warning for it.
 ## Roadmap
  
-- [x] Setup, CI, Postgres in Docker
-- [x] Source exploration across all 19 releases
-- [x] Schema and seeds
-- [x] Acquire (register and hash files)
-- [x] Extract
-- [ ] Transform (in progress)
-- [ ] Validate
-- [ ] Load
-- [ ] Marts
-- [ ] Backfill the full history
-- [ ] Orchestration and freshness alerts
-- [ ] Dashboard and CSV download
-- [ ] Diesel, kerosene and cooking gas using the same pipeline
+- [x] PMS pipeline: acquire, extract, transform, validate and load
+- [x] PMS history, database marts and read-only website access
+- [x] Dashboard with state, zone and price-spread views
+- [ ] Add data pipelines for AGO (diesel), DPK (kerosene) and LPG (cooking gas), with product-specific extraction and validation
+- [ ] Add fuel selection and product-appropriate units to the website
 ## Data and attribution
  
 Price data comes from the National Bureau of Statistics, Nigeria. This project is not affiliated with or endorsed by the NBS. Check the NBS terms of use before redistributing the data.
