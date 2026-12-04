@@ -6,7 +6,6 @@ A data pipeline that turns the National Bureau of Statistics (NBS) monthly petro
  
 > **Status:** the PMS petrol pipeline, database marts and website are implemented. Diesel, kerosene and LPG ingestion are planned. See the [project guide](docs/PROJECT_GUIDE.md) for a plain-English walkthrough.
 >
-> **Dashboard:** available when running the web app locally; a public deployment is not configured.
  
 <!-- Add a dashboard screenshot here when one is ready -->
  
