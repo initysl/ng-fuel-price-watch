@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PiGasPumpFill } from "react-icons/pi";
 import "@fontsource-variable/saira/wght.css";
 import "@fontsource-variable/changa/wght.css";
+import "@fontsource/zen-tokyo-zoo/index.css";
 import "./globals.css";
 import { latestMonth } from "@/lib/derive";
 import { monthLabel, monthsBetween } from "@/lib/dates";

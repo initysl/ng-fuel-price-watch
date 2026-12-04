@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   CartesianGrid,
+  type DotItemDotProps,
   Legend,
   Line,
   LineChart,
@@ -33,8 +35,44 @@ const FORMATTERS = {
   pct: { axis: (v: number) => `${v}%`, tip: (v: number) => pct(v) },
 };
 
+function usePrefersReducedMotion() {
+  // Render static on the server and during hydration. Enable motion only after
+  // the browser preference is known, so reduced-motion users never see a flash.
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(true);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setPrefersReducedMotion(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  return prefersReducedMotion;
+}
+
+function LatestDataPoint({
+  cx,
+  cy,
+  index,
+  points,
+  color,
+}: DotItemDotProps & { color: string }) {
+  if (index !== points.length - 1 || typeof cx !== "number" || typeof cy !== "number") {
+    return null;
+  }
+
+  return (
+    <g className="chart-latest-point" aria-hidden="true">
+      <circle className="chart-latest-halo" cx={cx} cy={cy} r={9} fill={color} />
+      <circle cx={cx} cy={cy} r={3.5} fill="var(--surface)" stroke={color} strokeWidth={2} />
+    </g>
+  );
+}
+
 export function TrendChart({ data, lines, format = "naira", reverseY = false, height = 320, label }: Props) {
   const fmt = FORMATTERS[format];
+  const prefersReducedMotion = usePrefersReducedMotion();
   return (
     <div className="chart" role="img" aria-label={label}>
       <ResponsiveContainer width="100%" height={height}>
@@ -63,6 +101,7 @@ export function TrendChart({ data, lines, format = "naira", reverseY = false, he
           <Tooltip
             formatter={(v) => fmt.tip(Number(v))}
             labelFormatter={(l) => monthLabel(String(l))}
+            cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "4 4", strokeOpacity: 0.55 }}
             contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8 }}
             labelStyle={{ color: "var(--text)" }}
             itemStyle={{ color: "var(--text)" }}
@@ -76,9 +115,12 @@ export function TrendChart({ data, lines, format = "naira", reverseY = false, he
               stroke={l.color}
               strokeWidth={2}
               strokeDasharray={l.dashed ? "5 4" : undefined}
-              dot={false}
+              dot={(dotProps) => <LatestDataPoint {...dotProps} color={l.color} />}
+              activeDot={{ r: 4, strokeWidth: 2 }}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={!prefersReducedMotion}
+              animationDuration={850}
+              animationEasing="ease-out"
             />
           ))}
         </LineChart>

@@ -164,7 +164,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .brand-mark svg { width: 21px; height: 21px; }
 .brand { display: grid; color: var(--text); text-decoration: none; font-size: 0.98rem; font-weight: 720; letter-spacing: -0.035em; line-height: 1.1; }
-.brand, h1, h2, h3 { font-family: "Changa Variable", "Saira Variable", sans-serif; }
+.brand, h3 { font-family: "Changa Variable", "Saira Variable", sans-serif; }
 .brand { font-weight: 600; }
 .brand span { margin-top: 4px; color: var(--muted-foreground); font-size: 0.68rem; font-weight: 550; letter-spacing: 0.12em; text-transform: uppercase; }
 .primary-nav { display: flex; align-items: center; gap: 6px; }
@@ -229,14 +229,16 @@ main.wrap { padding-block: 42px 16px; }
   text-transform: uppercase;
 }
 .eyebrow::before { content: ""; width: 19px; height: 1px; background: currentColor; }
-h1 { max-width: 900px; margin: 0 0 12px; font-size: clamp(2.25rem, 5vw, 4.1rem); font-weight: 620; letter-spacing: -0.035em; line-height: 0.99; }
+h1, h2 { font-family: "Zen Tokyo Zoo", "Saira Variable", sans-serif; font-weight: 400; letter-spacing: 0.01em; }
+h1 { max-width: 900px; margin: 0 0 14px; font-size: clamp(2rem, 4vw, 3.3rem); line-height: 1.14; }
 h1 em { color: var(--accent); font-style: normal; }
-h2 { margin: 0; font-size: 1.2rem; font-weight: 620; letter-spacing: -0.02em; }
+h2 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.2rem); line-height: 1.2; }
 h3 { margin: 0; font-size: 0.98rem; font-weight: 600; letter-spacing: -0.01em; }
 .lede { max-width: 68ch; margin: 0; color: var(--muted-foreground); font-size: 1rem; line-height: 1.7; }
 .lede + .chart, .lede + .table-wrap { margin-top: 22px; }
-main.wrap > h2 { margin: 42px 0 14px; }
-.table-wrap + h2 { margin-top: 42px; }
+main.wrap > h2 { margin: clamp(3rem, 5vw, 3.75rem) 0 1.1rem; }
+main.wrap > .lede + h2 { margin-top: clamp(2rem, 3.5vw, 2.75rem); }
+.table-wrap + h2, .prose + h2 { margin-top: clamp(2.75rem, 4.5vw, 3.5rem); }
 .muted { color: var(--muted-foreground); }
 .small { font-size: 0.83rem; }
 
@@ -260,7 +262,7 @@ main.wrap > h2 { margin: 42px 0 14px; }
 .panel { min-width: 0; padding: 22px; }
 .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .panel-heading p { margin: 5px 0 0; color: var(--muted-foreground); font-size: 0.81rem; }
-.panel-heading h2 { font-size: 1.05rem; }
+.panel-heading h2 { font-family: "Changa Variable", "Saira Variable", sans-serif; font-size: 1.08rem; line-height: 1.25; }
 .panel-tag { flex: 0 0 auto; padding: 6px 9px; color: var(--accent); border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-tint); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .map-panel { position: relative; overflow: hidden; background: var(--map-panel-bg); }
 .map-panel::after { position: absolute; right: -110px; bottom: -150px; width: 320px; height: 320px; border: 1px solid rgba(116, 226, 208, 0.06); border-radius: 50%; box-shadow: 0 0 0 35px rgba(116, 226, 208, 0.018), 0 0 0 70px rgba(116, 226, 208, 0.014); content: ""; pointer-events: none; }
@@ -313,6 +315,17 @@ tbody tr:hover { background: var(--table-hover); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 caption { padding: 16px 15px 7px; color: var(--text); text-align: left; font-size: 0.9rem; font-weight: 620; }
 .chart { color: var(--muted-foreground); border: 1px solid var(--line); border-radius: 16px; background: var(--chart-gradient); padding: 15px 10px 5px; }
+.chart-latest-halo {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-latest-pulse 900ms cubic-bezier(0.2, 0.75, 0.3, 1) 850ms 1 both;
+}
+@keyframes chart-latest-pulse {
+  0% { opacity: 0; transform: scale(0.65); }
+  28% { opacity: 0.22; }
+  100% { opacity: 0; transform: scale(1.8); }
+}
 .chart h2 { color: var(--text); }
 
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 10px; background: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 700; transition: transform 140ms ease, filter 140ms ease; }
@@ -348,7 +361,8 @@ code { padding: 2px 6px; color: var(--accent); border: 1px solid var(--line); bo
   .wrap { width: min(100% - 24px, 1320px); }
   .brand-mark { width: 35px; height: 35px; }
   .eyebrow { margin-bottom: 10px; }
-  h1 { font-size: clamp(2.25rem, 12vw, 3.25rem); }
+  h1 { font-size: clamp(2rem, 10vw, 2.8rem); }
+  h2 { font-size: clamp(1.6rem, 7.5vw, 2rem); }
   .lede { font-size: 0.9rem; }
   .metric-grid { gap: 8px; margin-top: 22px; }
   .metric-card { padding: 13px; border-radius: 14px; }
@@ -366,4 +380,5 @@ code { padding: 2px 6px; color: var(--accent); border: 1px solid var(--line); bo
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  .chart-latest-halo { animation: none; opacity: 0.16; transform: none; }
 }
