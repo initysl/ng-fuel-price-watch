@@ -37,7 +37,7 @@ export default async function Spread() {
       <TrendChart
         label="Line chart of the gap in naira between the most and least expensive state, by month"
         data={spread.map((s) => ({ month: s.month, gap: s.spread }))}
-        lines={[{ key: "gap", label: "Gap, most vs least expensive", color: "#b4410f" }]}
+        lines={[{ key: "gap", label: "Gap, most vs least expensive", color: "var(--series-one)" }]}
       />
 
       <h2>Most and least expensive state, month by month</h2>

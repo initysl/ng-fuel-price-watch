@@ -10,33 +10,47 @@ import type { StateRow } from "@/lib/types";
 
 export const revalidate = 86400;
 
-function StateTable({ title, rows }: { title: string; rows: StateRow[] }) {
+function RankGroup({ title, hint, rows }: { title: string; hint: string; rows: StateRow[] }) {
   return (
-    <div className="table-wrap">
-      <table>
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th>State</th>
-            <th className="num">Price per litre</th>
-            <th className="num">vs last month</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.code}>
-              <td>
-                <Link href={`/state/${r.code}`}>{r.name}</Link>
-              </td>
-              <td className="num">{naira(r.price)}</td>
-              <td className="num">
-                <Change value={r.momPct} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="rank-group" aria-label={title}>
+      <div className="rank-heading">
+        <h3>{title}</h3>
+        <span>{hint}</span>
+      </div>
+      <ol className="rank-list">
+        {rows.map((row, index) => (
+          <li className="rank-row" key={row.code}>
+            <span className="rank-number">{String(index + 1).padStart(2, "0")}</span>
+            <Link className="rank-name" href={`/state/${row.code}`}>
+              {row.name}
+            </Link>
+            <span className="rank-price">
+              {naira(row.price)} <Change value={row.momPct} />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Metric({ label, value, note, icon }: {
+  label: string;
+  value: React.ReactNode;
+  note: React.ReactNode;
+  icon: string;
+}) {
+  return (
+    <article className="metric-card">
+      <div className="metric-label">
+        <span>{label}</span>
+        <span className="metric-icon" aria-hidden="true">
+          {icon}
+        </span>
+      </div>
+      <div className="metric-value">{value}</div>
+      <div className="metric-note">{note}</div>
+    </article>
   );
 }
 
@@ -45,73 +59,123 @@ export default async function Home() {
   const month = latestMonth(all);
   if (month === null) {
     return (
-      <>
-        <h1>Nigeria Petrol Price Watch</h1>
-        <p className="lede">No data has been loaded yet.</p>
-      </>
+      <section className="page-head">
+        <p className="eyebrow">Nigeria · PMS market monitor</p>
+        <h1>Fuel prices, <em>in focus.</em></h1>
+        <p className="lede">
+          No data has been loaded yet. Once the first NBS release is added, this space will map
+          prices across all 36 states and the FCT.
+        </p>
+      </section>
     );
   }
 
   const latest = rowsForMonth(all, month);
   const series = nationalSeries(all);
   const now = series[series.length - 1];
-  const dearest = latest.find((r) => r.rankExpensive === 1) ?? latest[0];
-  const cheapest = latest.find((r) => r.rankCheapest === 1) ?? latest[0];
-  const top5 = latest.filter((r) => r.rankExpensive <= 5).sort((a, b) => a.rankExpensive - b.rankExpensive);
-  const bottom5 = latest.filter((r) => r.rankCheapest <= 5).sort((a, b) => a.rankCheapest - b.rankCheapest);
+  const dearest = latest.find((row) => row.rankExpensive === 1) ?? latest[0];
+  const cheapest = latest.find((row) => row.rankCheapest === 1) ?? latest[latest.length - 1];
+  const top5 = latest
+    .filter((row) => row.rankExpensive <= 5)
+    .sort((a, b) => a.rankExpensive - b.rankExpensive);
+  const bottom5 = latest
+    .filter((row) => row.rankCheapest <= 5)
+    .sort((a, b) => a.rankCheapest - b.rankCheapest);
 
   return (
     <>
-      <h1>What does petrol cost in each state?</h1>
-      <p className="lede">
-        Average retail price of petrol (PMS) for all 36 states and the FCT, from the National
-        Bureau of Statistics. Latest report: <strong>{monthLabel(month)}</strong>.
-      </p>
+      <section className="page-head">
+        <p className="eyebrow">Nigeria · PMS market monitor</p>
+        <h1>Fuel prices, <em>in focus.</em></h1>
+        <p className="lede">
+          A clearer view of what Nigerians pay across the country. Explore state averages, compare
+          regions, and follow the monthly signal in NBS data.
+        </p>
+      </section>
 
-      <div className="stats">
-        <div className="card">
-          <div className="label">National average, {monthLabel(month)}</div>
-          <div className="value">{naira(now.price)}</div>
-          <div className="sub">
-            <Change value={now.momPct} /> vs last month · <Change value={now.yoyPct} /> vs a year ago
+      <section
+        className="metric-grid"
+        aria-label={`Key petrol price indicators for ${monthLabel(month)}`}
+      >
+        <Metric
+          label="National average"
+          value={naira(now.price)}
+          note={<>per litre · <strong>{monthLabel(month)}</strong></>}
+          icon="◎"
+        />
+        <Metric
+          label="Monthly movement"
+          value={now.momPct == null ? "—" : <Change value={now.momPct} />}
+          note={<>versus the previous report</>}
+          icon="↗"
+        />
+        <Metric
+          label="Highest state average"
+          value={naira(dearest.price)}
+          note={
+            <>
+              <strong>{dearest.name}</strong> · per litre
+            </>
+          }
+          icon="▲"
+        />
+        <Metric
+          label="State price spread"
+          value={naira(dearest.price - cheapest.price)}
+          note={<>highest to lowest · per litre</>}
+          icon="↔"
+        />
+      </section>
+
+      <section className="dashboard-grid" aria-label="State price map and rankings">
+        <div className="panel map-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="section-kicker">Geographic view</p>
+              <h2>Prices across Nigeria</h2>
+              <p>Choose a state to explore its price history.</p>
+            </div>
+            <span className="panel-tag">{monthLabel(month)}</span>
           </div>
+          <PriceMap rows={latest} />
         </div>
-        <div className="card">
-          <div className="label">Most expensive state</div>
-          <div className="value">{dearest.name}</div>
-          <div className="sub">{naira(dearest.price)} per litre</div>
-        </div>
-        <div className="card">
-          <div className="label">Cheapest state</div>
-          <div className="value">{cheapest.name}</div>
-          <div className="sub">{naira(cheapest.price)} per litre</div>
-        </div>
-        <div className="card">
-          <div className="label">Gap between them</div>
-          <div className="value">{naira(dearest.price - cheapest.price)}</div>
-          <div className="sub">per litre, same month</div>
-        </div>
-      </div>
 
-      <h2>Price by state</h2>
-      <div className="split">
-        <PriceMap rows={latest} />
-        <div style={{ display: "grid", gap: 20 }}>
-          <StateTable title="Five most expensive" rows={top5} />
-          <StateTable title="Five cheapest" rows={bottom5} />
-        </div>
-      </div>
+        <aside className="panel rank-panel" aria-label="State price rankings">
+          <div className="panel-heading">
+            <div>
+              <p className="section-kicker">State rankings</p>
+              <h2>Price extremes</h2>
+              <p>Average naira per litre, with monthly change.</p>
+            </div>
+          </div>
+          <RankGroup title="Highest averages" hint="most expensive" rows={top5} />
+          <RankGroup title="Lowest averages" hint="most affordable" rows={bottom5} />
+        </aside>
+      </section>
 
-      <h2>National average over time</h2>
-      <TrendChart
-        label="Line chart of the national average petrol price by month"
-        data={series.map((p) => ({ month: p.month, national: p.price }))}
-        lines={[{ key: "national", label: "National average", color: "#b4410f" }]}
-      />
-      <p className="muted small">
-        The national average is the plain mean of the 37 state figures, which matches the number NBS
-        publishes. Click any state on the map for its own history.
-      </p>
+      <section aria-labelledby="trend-title">
+        <div className="section-row">
+          <div>
+            <p className="section-kicker">Long view</p>
+            <h2 id="trend-title">The national price signal</h2>
+            <p>Monthly average across all 36 states and the FCT.</p>
+          </div>
+          <Link className="text-link" href="/spread">
+            Explore price spread
+          </Link>
+        </div>
+        <div className="trend-panel">
+          <TrendChart
+            label="Line chart of the national average petrol price by month"
+            data={series.map((point) => ({ month: point.month, national: point.price }))}
+            lines={[{ key: "national", label: "National average", color: "var(--series-one)" }]}
+          />
+        </div>
+        <p className="muted small" style={{ marginTop: 12 }}>
+          Source: National Bureau of Statistics, Nigeria. These are monthly state averages, not live
+          pump prices.
+        </p>
+      </section>
     </>
   );
 }

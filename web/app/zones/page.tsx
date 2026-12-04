@@ -9,7 +9,14 @@ import { getZoneRows } from "@/lib/queries";
 export const revalidate = 86400;
 export const metadata: Metadata = { title: "Petrol prices by zone" };
 
-const COLORS = ["#b4410f", "#2563eb", "#16a34a", "#9333ea", "#0891b2", "#ca8a04"];
+const COLORS = [
+  "var(--series-one)",
+  "var(--series-two)",
+  "var(--series-three)",
+  "var(--series-four)",
+  "var(--series-five)",
+  "var(--series-six)",
+];
 
 export default async function Zones() {
   const rows = await getZoneRows();

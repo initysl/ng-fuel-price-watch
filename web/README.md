@@ -3,6 +3,13 @@
 Next.js (App Router, TypeScript) dashboard. It reads **only** the `mart.*` views, through the
 read-only `web_reader` database role created by `python -m pipeline.setup`.
 
+Use Node.js 26 LTS (`.nvmrc` pins the required major):
+
+```bash
+nvm install
+nvm use
+```
+
 ```bash
 cp .env.example .env.local     # set DATABASE_URL_READONLY
 npm ci

@@ -84,9 +84,9 @@ export default async function StatePage({ params }: Params) {
         label={`Line chart of petrol price in ${now.name}, its zone and the national average`}
         data={priceData}
         lines={[
-          { key: "state", label: now.name, color: "#b4410f" },
-          { key: "zone", label: `${now.zone} average`, color: "#2563eb", dashed: true },
-          { key: "national", label: "National average", color: "#6b7280", dashed: true },
+          { key: "state", label: now.name, color: "var(--series-one)" },
+          { key: "zone", label: `${now.zone} average`, color: "var(--series-two)", dashed: true },
+          { key: "national", label: "National average", color: "var(--series-muted)", dashed: true },
         ]}
       />
 
@@ -94,7 +94,7 @@ export default async function StatePage({ params }: Params) {
       <TrendChart
         label={`Line chart of ${now.name}'s rank among the 37 states, 1 being the most expensive`}
         data={rankData}
-        lines={[{ key: "rank", label: "Rank", color: "#b4410f" }]}
+        lines={[{ key: "rank", label: "Rank", color: "var(--series-one)" }]}
         format="rank"
         reverseY
         height={240}
