@@ -1,17 +1,17 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { FiActivity, FiDatabase, FiHome, FiMap } from "react-icons/fi";
-import { PiGasPumpFill } from "react-icons/pi";
-import { ThemeToggle } from "@/components/theme-toggle";
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { FiActivity, FiDatabase, FiHome, FiMap } from 'react-icons/fi';
+import { PiGasPumpFill } from 'react-icons/pi';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const navigation = [
-  { href: "/", label: "Overview", icon: FiHome },
-  { href: "/zones", label: "Zones", icon: FiMap },
-  { href: "/spread", label: "Spread", icon: FiActivity },
-  { href: "/data", label: "Data", icon: FiDatabase },
+  { href: '/', label: 'Overview', icon: FiHome },
+  { href: '/zones', label: 'Zones', icon: FiMap },
+  { href: '/spread', label: 'Spread', icon: FiActivity },
+  { href: '/data', label: 'Data', icon: FiDatabase },
 ];
 
 const COMPACT_AT = 52;
@@ -30,46 +30,50 @@ export function SiteHeader() {
     };
 
     updateCompact();
-    window.addEventListener("scroll", updateCompact, { passive: true });
-    return () => window.removeEventListener("scroll", updateCompact);
+    window.addEventListener('scroll', updateCompact, { passive: true });
+    return () => window.removeEventListener('scroll', updateCompact);
   }, []);
 
   return (
-    <header className={`site-header${compact ? " is-compact" : ""}`}>
-      <div className="wrap">
-        <div className="brand-lockup">
+    <header className={`site-header${compact ? ' is-compact' : ''}`}>
+      <div className='wrap'>
+        <div className='brand-lockup'>
           <Link
-            href="/"
-            className="brand-mark"
-            aria-label="Premium Motor Spirit Price Watch home"
-            title="Premium Motor Spirit Price Watch"
+            href='/'
+            className='brand-mark'
+            aria-label='Premium Motor Spirit Price Watch home'
+            title='Premium Motor Spirit Price Watch'
           >
-            <PiGasPumpFill aria-hidden="true" />
+            <PiGasPumpFill aria-hidden='true' />
           </Link>
           <Link
-            href="/"
-            className="brand"
-            aria-label="Premium Motor Spirit Price Watch"
-            title="Premium Motor Spirit Price Watch"
+            href='/'
+            className='brand'
+            aria-label='Premium Motor Spirit Price Watch'
+            title='Premium Motor Spirit Price Watch'
           >
             <strong>PMS</strong>
             <span>PRICE WATCH</span>
           </Link>
         </div>
 
-        <nav className="primary-nav" aria-label="Main navigation">
+        <nav className='primary-nav' aria-label='Main navigation'>
           {navigation.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined}>
-                <Icon aria-hidden="true" />
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? 'page' : undefined}
+              >
+                <Icon aria-hidden='true' />
                 <span>{label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="header-tools">
+        <div className='header-tools'>
           <ThemeToggle />
         </div>
       </div>
