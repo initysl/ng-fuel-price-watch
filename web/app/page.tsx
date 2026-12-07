@@ -133,11 +133,19 @@ export default async function Home() {
             <div>
               <p className="section-kicker">Geographic view</p>
               <h2>Prices across Nigeria</h2>
-              <p>Choose a state to explore its price history.</p>
+              <p>Scrub the signal. See how prices move across states.</p>
             </div>
-            <span className="panel-tag">{monthLabel(month)}</span>
           </div>
-          <PriceMap rows={latest} />
+          <PriceMap
+            rows={all.map(({ code, name, month, price, national, momPct }) => ({
+              code,
+              name,
+              month,
+              price,
+              national,
+              momPct,
+            }))}
+          />
         </div>
 
         <aside className="panel rank-panel" aria-label="State price rankings">
@@ -147,6 +155,7 @@ export default async function Home() {
               <h2>Price extremes</h2>
               <p>Average naira per litre, with monthly change.</p>
             </div>
+            <span className="panel-tag">Latest · {monthLabel(month)}</span>
           </div>
           <RankGroup title="Highest averages" hint="most expensive" rows={top5} />
           <RankGroup title="Lowest averages" hint="most affordable" rows={bottom5} />
