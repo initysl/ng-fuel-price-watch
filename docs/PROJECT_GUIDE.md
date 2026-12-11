@@ -7,8 +7,8 @@ still needs to be built.
 
 The National Bureau of Statistics (NBS) publishes monthly fuel-price reports as spreadsheets.
 This project takes those spreadsheets, checks and cleans their data, stores a traceable history
-in PostgreSQL, and shows the results in a website. PMS petrol is live; AGO diesel has now been
-added to the pipeline and product selector, with its historical backfill still to complete.
+in PostgreSQL, and shows the results in a website. PMS petrol and AGO diesel are now loaded and
+available through the website product selector.
 
 ```mermaid
 flowchart LR
@@ -161,11 +161,12 @@ The end-to-end source, processing and website flow is implemented for **PMS petr
 diesel** reports. AGO uses its own spreadsheet layout reader, checks all three state-price months
 and the published national and zone figures, and writes under product code `AGO`. The website can
 switch products from the header and keeps their queries and CSV downloads separate. Nineteen AGO
-monthly workbooks have been downloaded; they still need a successful dry run and database
-backfill before diesel history appears on the site. DPK (kerosene) and LPG (cooking gas) are not
-ingestable yet.
+reports are loaded: 2,109 state fact rows, 399 aggregate fact rows, and 31 months in the state
+mart from November 2023 through May 2026. The April 2026 report triggered a large-change warning
+for 30 states; it passed the hard validation rules and was retained with that warning. DPK
+(kerosene) and LPG (cooking gas) are not ingestable yet.
 
-## Roadmap: add diesel, kerosene and LPG
+## Roadmap: add kerosene and LPG
 
 For the remaining products, Dual Purpose Kerosene (DPK) and LPG (cooking gas), the project needs to:
 

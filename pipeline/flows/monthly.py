@@ -11,8 +11,8 @@
 - An alert that can't be sent is logged, never raised: the data is already loaded.
 """
 
-import datetime as dt
 import argparse
+import datetime as dt
 import subprocess
 import sys
 
@@ -73,9 +73,12 @@ def _transient(task, task_run, state) -> bool:  # Prefect's signature for retry_
 @task(retries=2, retry_delay_seconds=[5, 30], retry_condition_fn=_transient, log_prints=True)
 def ingest_task(product: str = "PMS") -> RunResult:
     logger = get_run_logger()
-    logger.info("acquire output:\n%s", _acquire(product) or "(none)")
+    acquire_output = _acquire() if product == "PMS" else _acquire(product)
+    logger.info("acquire output:\n%s", acquire_output or "(none)")
     engine = get_engine()
     try:
+        if product == "PMS":
+            return process(engine, dry_run=False)
         return process(engine, dry_run=False, product=product)
     finally:
         engine.dispose()
@@ -88,7 +91,10 @@ def freshness_task(product: str = "PMS") -> None:
     try:
         engine = get_engine()
         try:
-            run_freshness(engine, dt.date.today(), product=product)
+            if product == "PMS":
+                run_freshness(engine, dt.date.today())
+            else:
+                run_freshness(engine, dt.date.today(), product=product)
         finally:
             engine.dispose()
     except Exception:

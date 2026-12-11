@@ -31,6 +31,7 @@ from pipeline.results import (
 from pipeline.transform import transform_report
 from pipeline.validate import ERROR, WARN, has_errors, validate_report
 
+
 def read_aliases(engine) -> dict[str, str]:
     """Normalised alias -> state_code, read once per run."""
     sql = text("SELECT alias_normalised, state_code FROM core.state_alias")

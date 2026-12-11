@@ -133,8 +133,12 @@ def check_zone_means(
     most_off_in_month = 0
     for month in sorted(states["price_month"].unique()):
         month_states = states[states["price_month"] == month]
-        computed = month_states.groupby(month_states["state_code"].map(zone_of))["avg_price_ngn"].mean()
-        month_published = published[published["price_month"] == month].set_index("area")["avg_price_ngn"]
+        computed = month_states.groupby(month_states["state_code"].map(zone_of))[
+            "avg_price_ngn"
+        ].mean()
+        month_published = published[published["price_month"] == month].set_index("area")[
+            "avg_price_ngn"
+        ]
         off = (computed - month_published).abs().dropna()
         off = off[off > config.PRICE_TOLERANCE + _EPS]
         most_off_in_month = max(most_off_in_month, len(off))
@@ -146,7 +150,10 @@ def check_zone_means(
     if not lines:
         return []
     severity = ERROR if most_off_in_month >= config.ZONE_MISMATCH_ERROR_AT else WARN
-    message = f"{len(lines)} zone/month average(s) differ from the mean of their states:\n" + _capped(lines)
+    message = (
+        f"{len(lines)} zone/month average(s) differ from the mean of their states:\n"
+        + _capped(lines)
+    )
     return [Finding("zone_mean", severity, message)]
 
 
