@@ -5,9 +5,10 @@ still needs to be built.
 
 ## The short version
 
-The National Bureau of Statistics (NBS) publishes monthly petrol price reports as spreadsheets.
+The National Bureau of Statistics (NBS) publishes monthly fuel-price reports as spreadsheets.
 This project takes those spreadsheets, checks and cleans their data, stores a traceable history
-in PostgreSQL, and shows the results in a website.
+in PostgreSQL, and shows the results in a website. PMS petrol is live; AGO diesel has now been
+added to the pipeline and product selector, with its historical backfill still to complete.
 
 ```mermaid
 flowchart LR
@@ -130,12 +131,14 @@ uv sync
 uv run python -m pipeline.setup
 ```
 
-Place a new PMS workbook in `landing/raw/pms/<YYYY-MM>/`, then register it and inspect the
-extraction:
+Place a new PMS or AGO workbook in `landing/raw/<pms-or-ago>/<YYYY-MM>/`, then register it and
+inspect the extraction. PMS remains the default product; pass `--product AGO` for diesel:
 
 ```bash
 uv run python -m pipeline.acquire
 uv run python -m pipeline.extract
+uv run python -m pipeline.acquire --product AGO
+uv run python -m pipeline.extract --product AGO
 ```
 
 To process pending reports without saving any prices, run a dry run. To save them, run the normal
@@ -144,29 +147,33 @@ runner. The monthly Prefect flow combines acquisition and processing:
 ```bash
 uv run python -m pipeline.run --dry-run
 uv run python -m pipeline.run
+uv run python -m pipeline.run --product AGO --dry-run
+uv run python -m pipeline.run --product AGO
 uv run python -m pipeline.flows.monthly
+uv run python -m pipeline.flows.monthly --product AGO
 ```
 
 Start the website from `web/` with `npm ci` followed by `npm run dev`.
 
 ## What is supported today
 
-The end-to-end source, processing and website flow is for **PMS petrol** reports. The shared
-database model and product reference list already include codes and units for AGO (diesel), DPK
-(kerosene) and LPG (cooking gas). That does **not** mean their source files can be ingested today:
-the acquisition, spreadsheet extraction, transformation and validation path is currently set to
-PMS, and the website is designed around petrol.
+The end-to-end source, processing and website flow is implemented for **PMS petrol** and **AGO
+diesel** reports. AGO uses its own spreadsheet layout reader, checks all three state-price months
+and the published national and zone figures, and writes under product code `AGO`. The website can
+switch products from the header and keeps their queries and CSV downloads separate. Nineteen AGO
+monthly workbooks have been downloaded; they still need a successful dry run and database
+backfill before diesel history appears on the site. DPK (kerosene) and LPG (cooking gas) are not
+ingestable yet.
 
 ## Roadmap: add diesel, kerosene and LPG
 
-Diesel (AGO), Dual Purpose Kerosene (DPK) and LPG (cooking gas) are planned extensions. Before
-adding them, the project needs to:
+For the remaining products, Dual Purpose Kerosene (DPK) and LPG (cooking gas), the project needs to:
 
 - find and document the official NBS source reports, their release frequency, table layouts and
   coverage for each product;
 - save original workbooks under product-specific folders such as `landing/raw/ago/`,
   `landing/raw/dpk/` and `landing/raw/lpg/`, and register them with the correct product code;
-- build product-aware extraction and transformation, since diesel and LPG reports may have a
+- build product-aware extraction and transformation, since kerosene and LPG reports may have a
   different layout from petrol;
 - confirm each product's unit from its source (the current product seed says diesel is NGN/litre
   and LPG is NGN/kg) and ensure values are never compared across incompatible units;

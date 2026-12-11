@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { FiActivity, FiDatabase, FiHome, FiMap } from 'react-icons/fi';
 import { PiGasPumpFill } from 'react-icons/pi';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { productCode, productLabel, productShortName } from '@/lib/products';
 
 const navigation = [
   { href: '/', label: 'Overview', icon: FiHome },
@@ -19,6 +20,9 @@ const EXPAND_AT = 16;
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const product = productCode(searchParams.get('product') ?? undefined);
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -39,20 +43,20 @@ export function SiteHeader() {
       <div className='wrap'>
         <div className='brand-lockup'>
           <Link
-            href='/'
+            href={product === 'AGO' ? '/?product=AGO' : '/'}
             className='brand-mark'
-            aria-label='Premium Motor Spirit Price Watch home'
-            title='Premium Motor Spirit Price Watch'
+            aria-label='Fuel Price Watch home'
+            title='Fuel Price Watch'
           >
             <PiGasPumpFill aria-hidden='true' />
           </Link>
           <Link
-            href='/'
+            href={product === 'AGO' ? '/?product=AGO' : '/'}
             className='brand'
-            aria-label='Premium Motor Spirit Price Watch'
-            title='Premium Motor Spirit Price Watch'
+            aria-label='Fuel Price Watch'
+            title='Fuel Price Watch'
           >
-            <strong>PMS</strong>
+            <strong>{productShortName(product)}</strong>
             <span>PRICE WATCH</span>
           </Link>
         </div>
@@ -63,7 +67,7 @@ export function SiteHeader() {
             return (
               <Link
                 key={href}
-                href={href}
+                href={`${href}${product === 'AGO' ? '?product=AGO' : ''}`}
                 aria-current={active ? 'page' : undefined}
               >
                 <Icon aria-hidden='true' />
@@ -74,6 +78,23 @@ export function SiteHeader() {
         </nav>
 
         <div className='header-tools'>
+          <label className='product-select-label' htmlFor='product-select'>Fuel</label>
+          <select
+            id='product-select'
+            className='product-select'
+            aria-label='Choose fuel product'
+            value={product}
+            onChange={(event) => {
+              const next = new URLSearchParams(searchParams.toString());
+              if (event.target.value === 'PMS') next.delete('product');
+              else next.set('product', event.target.value);
+              const query = next.toString();
+              router.push(`${pathname}${query ? `?${query}` : ''}`);
+            }}
+          >
+            <option value='PMS'>{productLabel('PMS')}</option>
+            <option value='AGO'>{productLabel('AGO')}</option>
+          </select>
           <ThemeToggle />
         </div>
       </div>

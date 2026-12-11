@@ -7,31 +7,35 @@ import { monthLabel } from "@/lib/dates";
 import { latestMonth } from "@/lib/derive";
 import { naira } from "@/lib/format";
 import { getStateRows, getZoneRows } from "@/lib/queries";
+import { productCode, productFuelName } from "@/lib/products";
 
 export const revalidate = 86400;
 export const dynamicParams = false; // only the states that exist; anything else is a 404
 
-type Params = { params: Promise<{ code: string }> };
+type Params = { params: Promise<{ code: string }>; searchParams: Promise<{ product?: string }> };
 
 export async function generateStaticParams() {
   const rows = await getStateRows();
   return [...new Set(rows.map((r) => r.code))].map((code) => ({ code }));
 }
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Params): Promise<Metadata> {
   const { code } = await params;
-  const name = (await getStateRows()).find((r) => r.code === code)?.name;
-  return { title: name ? `Petrol price in ${name}` : "State not found" };
+  const product = productCode((await searchParams).product);
+  const name = (await getStateRows(product)).find((r) => r.code === code)?.name;
+  return { title: name ? `${productFuelName(product)} price in ${name}` : "State not found" };
 }
 
-export default async function StatePage({ params }: Params) {
+export default async function StatePage({ params, searchParams }: Params) {
   const { code } = await params;
-  const all = await getStateRows();
+  const product = productCode((await searchParams).product);
+  const fuel = productFuelName(product);
+  const all = await getStateRows(product);
   const history = all.filter((r) => r.code === code); // already in month order
   if (history.length === 0) notFound();
 
   const now = history[history.length - 1];
-  const zones = (await getZoneRows()).filter((z) => z.zone === now.zone);
+  const zones = (await getZoneRows(product)).filter((z) => z.zone === now.zone);
   const zoneByMonth = new Map(zones.map((z) => [z.month, z.price]));
   const month = latestMonth(all) ?? now.month;
 
@@ -47,9 +51,9 @@ export default async function StatePage({ params }: Params) {
   return (
     <>
       <p className="muted small">
-        <Link href="/">Overview</Link> / {now.zone}
+        <Link href={`/${product === "AGO" ? "?product=AGO" : ""}`}>Overview</Link> / {now.zone}
       </p>
-      <h1>Petrol price in {now.name}</h1>
+      <h1>{fuel[0].toUpperCase() + fuel.slice(1)} price in {now.name}</h1>
       <p className="lede">
         {monthLabel(now.month)}
         {now.month !== month && ` (the last month with data for this state; the latest report is ${monthLabel(month)})`}
@@ -81,7 +85,7 @@ export default async function StatePage({ params }: Params) {
 
       <h2>Price over time</h2>
       <TrendChart
-        label={`Line chart of petrol price in ${now.name}, its zone and the national average`}
+        label={`Line chart of ${fuel} price in ${now.name}, its zone and the national average`}
         data={priceData}
         lines={[
           { key: "state", label: now.name, color: "var(--series-one)" },

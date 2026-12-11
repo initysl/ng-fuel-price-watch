@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import { monthLabel } from '@/lib/dates';
 import { latestMonth } from '@/lib/derive';
 import { getStateRows } from '@/lib/queries';
+import { productCode, productFuelName } from '@/lib/products';
 
 export const revalidate = 86400;
 export const metadata: Metadata = { title: 'Data, method and limits' };
 
 const COLUMNS: [string, string][] = [
-  ['product_code', 'PMS (petrol). Other fuels can be added later.'],
+  ['product_code', 'Fuel product code, such as PMS (petrol) or AGO (diesel).'],
   [
     'state_code',
     'ISO 3166-2 code, e.g. NG-LA for Lagos. NG-FC is the Federal Capital Territory.',
@@ -39,8 +40,10 @@ const COLUMNS: [string, string][] = [
   ['rank_cheapest', '1 is the cheapest state that month.'],
 ];
 
-export default async function DataPage() {
-  const month = latestMonth(await getStateRows());
+export default async function DataPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const product = productCode((await searchParams).product);
+  const fuel = productFuelName(product);
+  const month = latestMonth(await getStateRows(product));
   const repo = process.env.NEXT_PUBLIC_REPO_URL;
   const refreshed = new Date().toISOString().slice(0, 10);
 
@@ -49,14 +52,14 @@ export default async function DataPage() {
       <h1>Data, method and limits</h1>
       <p className='lede'>
         Every month the National Bureau of Statistics publishes the average
-        price of petrol for each state in a separate Excel file. This project
+        price of {fuel} for each state in a separate Excel file. This project
         collects those files and checks them, then combines them into one clean
         history.
       </p>
 
       <h2>Download</h2>
       <p>
-        <a className='button' href='/data/state-monthly.csv' download>
+        <a className='button' href={`/data/state-monthly.csv${product === 'AGO' ? '?product=AGO' : ''}`} download>
           Download all states, all months (CSV)
         </a>
       </p>
@@ -71,7 +74,7 @@ export default async function DataPage() {
         </li>
         <li>
           Source: National Bureau of Statistics, Nigeria,{' '}
-          <em>Premium Motor Spirit (Petrol) Price Watch</em>. Cleaned and
+          <em>{product === 'AGO' ? 'Automotive Gas Oil (Diesel) Price Watch' : 'Premium Motor Spirit (Petrol) Price Watch'}</em>. Cleaned and
           combined here; not affiliated with or endorsed by the NBS. Please
           credit the NBS and link back to this site if you use the data.
         </li>

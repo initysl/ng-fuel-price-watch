@@ -5,9 +5,13 @@ import { monthLabel } from "@/lib/dates";
 import { latestMonth } from "@/lib/derive";
 import { naira } from "@/lib/format";
 import { getZoneRows } from "@/lib/queries";
+import { productCode, productFuelName } from "@/lib/products";
 
 export const revalidate = 86400;
-export const metadata: Metadata = { title: "Petrol prices by zone" };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ product?: string }> }): Promise<Metadata> {
+  const fuel = productFuelName(productCode((await searchParams).product));
+  return { title: `${fuel[0].toUpperCase() + fuel.slice(1)} prices by zone` };
+}
 
 const COLORS = [
   "var(--series-one)",
@@ -18,8 +22,10 @@ const COLORS = [
   "var(--series-six)",
 ];
 
-export default async function Zones() {
-  const rows = await getZoneRows();
+export default async function Zones({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const product = productCode((await searchParams).product);
+  const fuel = productFuelName(product);
+  const rows = await getZoneRows(product);
   const month = latestMonth(rows);
   if (month === null) return <p className="lede">No data has been loaded yet.</p>;
 
@@ -35,14 +41,14 @@ export default async function Zones() {
 
   return (
     <>
-      <h1>Petrol prices by zone</h1>
+      <h1>{fuel[0].toUpperCase() + fuel.slice(1)} prices by zone</h1>
       <p className="lede">
-        Average of the states in each of Nigeria&apos;s six geopolitical zones, for every month. We
+        Average {fuel} price across the states in each of Nigeria&apos;s six geopolitical zones, for every month. We
         compute these from the state figures, so the whole history is on one footing.
       </p>
 
       <TrendChart
-        label="Line chart of the average petrol price in each of the six zones"
+        label={`Line chart of the average ${fuel} price in each of the six zones`}
         data={data as never}
         lines={zones.map((z, i) => ({ key: z, label: z, color: COLORS[i % COLORS.length] }))}
         height={380}

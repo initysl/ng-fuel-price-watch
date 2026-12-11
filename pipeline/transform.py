@@ -172,8 +172,15 @@ class UnknownZoneError(ValueError):
 
 
 def zone_rows(zones: pd.DataFrame, report_month: date) -> pd.DataFrame:
-    """Turn the 6 zone rows into aggregate rows: ``price_month | avg_price_ngn | level | area``."""
-    renamed = zones.rename(columns={"zone_raw": "label_raw"}).assign(price_month=report_month)
+    """Turn source zone rows into aggregate rows, retaining every supplied month."""
+    if {"zone_raw", "price_raw"}.issubset(zones.columns):
+        # PMS publishes its six zone figures for the current month in a side table.
+        renamed = zones.rename(columns={"zone_raw": "label_raw"}).assign(price_month=report_month)
+    else:
+        # AGO includes each zone row in the main table with all three report months.
+        label_col = "zone_raw" if "zone_raw" in zones.columns else "label_raw"
+        wide = zones.rename(columns={label_col: "label_raw"})
+        renamed = wide.melt(id_vars="label_raw", var_name="price_month", value_name="price_raw")
     clean = clean_prices(renamed)
 
     areas = clean["label_raw"].map(normalise_state_name).map(ZONE_NAMES)
@@ -183,10 +190,12 @@ def zone_rows(zones: pd.DataFrame, report_month: date) -> pd.DataFrame:
         lines = [f"  {label!r} (normalised: {normalise_state_name(label)!r})" for label in labels]
         raise UnknownZoneError(f"{len(labels)} zone label(s) not recognised:\n" + "\n".join(lines))
 
-    if not areas.is_unique:
-        repeated = sorted(areas[areas.duplicated()].unique())
+    duplicate_keys = pd.DataFrame({"area": areas, "price_month": clean["price_month"]})
+    duplicated = duplicate_keys.duplicated()
+    if duplicated.any():
+        repeated = sorted(duplicate_keys.loc[duplicated, "area"].unique())
         raise DuplicateKeyError(
-            f"{len(repeated)} zone label(s) appear more than once:\n"
+            f"{len(repeated)} duplicate zone/month key(s) appear:\n"
             + "\n".join(f"  {label!r}" for label in repeated)
         )
 

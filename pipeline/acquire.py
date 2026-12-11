@@ -224,7 +224,7 @@ def acquire(
                 _log_file(conn, status="skipped_duplicate", **common)
                 result.duplicates += 1
                 continue
-            vintage = read_report_month(path)
+            vintage = read_report_month(path, product)
             if vintage is None:
                 log.warning("%s: no report month found in the header; extract will check it", rel)
             elif path.parent.name != f"{vintage:%Y-%m}":
@@ -258,7 +258,7 @@ def _warn_missing(engine: Engine, product: str, landing_dir: Path) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Register xlsx files dropped into landing/.")
-    parser.add_argument("--product", default="PMS")
+    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 

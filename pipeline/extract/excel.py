@@ -29,7 +29,7 @@ class RawReport:
     months: tuple[dt.date, dt.date, dt.date]  # (M-12, M-1, M), first of month
     states: pd.DataFrame  # label_raw + one column per month: the 37 state rows
     national: pd.DataFrame  # same columns, one row: the AVERAGE row
-    zones: pd.DataFrame  # zone_raw, price_raw: current month only
+    zones: pd.DataFrame  # PMS: current month only; AGO: all report months
 
     @property
     def report_month(self) -> dt.date:
@@ -87,13 +87,39 @@ def find_header(rows: Rows) -> int | None:
     return None
 
 
-def read_report_month(source: Path | bytes) -> dt.date | None:
-    """Report month (D2), or None if the file isn't recognised. Used by acquire to file it."""
+def find_ago_header(rows: Rows) -> int | None:
+    """AGO uses the same B:D date columns, but has no 'State' label in column A."""
+    for i, row in enumerate(rows):
+        if all(isinstance(_cell(row, c), dt.datetime) for c in MONTH_COLS):
+            return i
+    return None
+
+
+def _report_months(rows: Rows, header: int, name: str) -> tuple[dt.date, dt.date, dt.date]:
+    months = tuple(_month(_cell(rows[header], c)) for c in MONTH_COLS)
+    report_month = months[-1]
+    if months != (
+        _add_months(report_month, -12),
+        _add_months(report_month, -1),
+        report_month,
+    ):
+        shown = [f"{month:%b-%y}" for month in months]
+        raise LayoutChangedError(f"{name}: header months {shown} are not (M-12, M-1, M)")
+    return months  # type: ignore[return-value]
+
+
+def read_report_month(source: Path | bytes, product_code: str = "PMS") -> dt.date | None:
+    """Read report month from date headers; product selects its workbook layout."""
     try:
         _, rows = load_sheet(source, "workbook")
     except LayoutChangedError:
         return None
-    i = find_header(rows)
+    if product_code.upper() == "PMS":
+        i = find_header(rows)
+    elif product_code.upper() == "AGO":
+        i = find_ago_header(rows)
+    else:
+        raise ValueError(f"No report-month reader for product {product_code!r}")
     return None if i is None else max(_month(rows[i][c]) for c in MONTH_COLS)
 
 
@@ -145,11 +171,7 @@ def extract_report(path: Path) -> RawReport:
     h = find_header(rows)
     if h is None:
         raise LayoutChangedError(f"{name}: no row with 'State' in column A and dates in B:D")
-    months = tuple(_month(rows[h][c]) for c in MONTH_COLS)
-    m = months[-1]
-    if months != (_add_months(m, -12), _add_months(m, -1), m):  # D2
-        shown = [f"{x:%b-%y}" for x in months]
-        raise LayoutChangedError(f"{name}: header months {shown} are not (M-12, M-1, M)")
+    months = _report_months(rows, h, name)
 
     # The state table runs from the header to the AVERAGE row (D1).
     avg = next((i for i in range(h + 1, len(rows)) if _text(_cell(rows[i], 0)) == "average"), None)
@@ -175,3 +197,66 @@ def extract_report(path: Path) -> RawReport:
         national=pd.DataFrame([_price_row(rows[avg], avg + 1, name)], columns=columns),
         zones=_zone_block(rows, name),
     )
+
+
+def extract_ago_report(path: Path) -> RawReport:
+    """Read the AGO table, which groups state rows beneath six zone summaries."""
+    name = path.name
+    sheet, rows = load_sheet(path, name)
+    header = find_ago_header(rows)
+    if header is None:
+        raise LayoutChangedError(f"{name}: no row with three date headers in columns B:D")
+    months = _report_months(rows, header, name)
+
+    national_rows = [
+        i for i in range(header + 1, len(rows)) if _text(_cell(rows[i], 0)) == "national"
+    ]
+    if len(national_rows) != 1:
+        raise LayoutChangedError(
+            f"{name}: expected one NATIONAL row below the month headers, found {len(national_rows)}"
+        )
+    national_index = national_rows[0]
+    state_rows: list[list] = []
+    zone_rows: list[list] = []
+    for i in range(header + 1, national_index):
+        label = _cell(rows[i], 0)
+        normalized = _text(label)
+        if normalized is None:
+            continue
+        if normalized.replace("-", " ") in ZONES:
+            zone_rows.append(_price_row(rows[i], i + 1, name))
+        else:
+            state_rows.append(_price_row(rows[i], i + 1, name))
+
+    if len(state_rows) != N_STATES:
+        raise LayoutChangedError(
+            f"{name}: expected {N_STATES} state rows before NATIONAL, found {len(state_rows)}"
+        )
+    zone_names = {(_text(row[0]) or "").replace("-", " ") for row in zone_rows}
+    if len(zone_rows) != len(ZONES) or zone_names != ZONES:
+        raise LayoutChangedError(
+            f"{name}: expected one row for each of the 6 zones before NATIONAL, "
+            f"found {[row[0] for row in zone_rows]}"
+        )
+
+    columns = ["label_raw", *months]
+    return RawReport(
+        file_name=name,
+        sheet_name=sheet,
+        header_row=header + 1,
+        months=months,
+        states=pd.DataFrame(state_rows, columns=columns),
+        national=pd.DataFrame(
+            [_price_row(rows[national_index], national_index + 1, name)], columns=columns
+        ),
+        zones=pd.DataFrame(zone_rows, columns=["zone_raw", *months]),
+    )
+
+
+def extract_product_report(path: Path, product_code: str) -> RawReport:
+    """Dispatch to the product-specific report reader."""
+    if product_code.upper() == "PMS":
+        return extract_report(path)
+    if product_code.upper() == "AGO":
+        return extract_ago_report(path)
+    raise ValueError(f"No report extractor for product {product_code!r}")

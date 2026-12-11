@@ -4,17 +4,14 @@ import { unstable_cache } from "next/cache";
 import { pool } from "./db";
 import type { PersistenceRow, SpreadRow, StateRow, ZoneRow } from "./types";
 
-// The site reads ONLY the mart views, through the read-only web_reader role. It never touches
-// core or raw, so it can't depend on how they are laid out. Petrol only for now; the product
-// filter is here so diesel can be added later without mixing products.
-const PRODUCT = "PMS";
+// The site reads only mart views through the read-only web_reader role.
 
 // Keep the read-only monthly data across requests/deploys, with React request memoization
 // layered on top so layout and page reads share the same result during a render.
 const CACHE_SECONDS = 86_400;
 
 /** Every (state, month) row: about 37 states x 31 months. Small enough to load whole. */
-const getCachedStateRows = unstable_cache(async (): Promise<StateRow[]> => {
+const getCachedStateRows = unstable_cache(async (product: string): Promise<StateRow[]> => {
   const { rows } = await pool.query<StateRow>(
     `SELECT state_code                          AS code,
             state_name                          AS name,
@@ -30,14 +27,14 @@ const getCachedStateRows = unstable_cache(async (): Promise<StateRow[]> => {
        FROM mart.state_monthly
       WHERE product_code = $1
       ORDER BY price_month, state_code`,
-    [PRODUCT],
+    [product],
   );
   return rows;
-}, ["pms-state-rows"], { revalidate: CACHE_SECONDS, tags: ["pms-state-rows"] });
+}, ["state-rows"], { revalidate: CACHE_SECONDS });
 
-export const getStateRows = cache(getCachedStateRows);
+export const getStateRows = cache((product = "PMS") => getCachedStateRows(product));
 
-const getCachedZoneRows = unstable_cache(async (): Promise<ZoneRow[]> => {
+const getCachedZoneRows = unstable_cache(async (product: string): Promise<ZoneRow[]> => {
   const { rows } = await pool.query<ZoneRow>(
     `SELECT zone,
             to_char(price_month, 'YYYY-MM-DD')  AS month,
@@ -47,14 +44,14 @@ const getCachedZoneRows = unstable_cache(async (): Promise<ZoneRow[]> => {
        FROM mart.zone_monthly
       WHERE product_code = $1
       ORDER BY price_month, zone`,
-    [PRODUCT],
+    [product],
   );
   return rows;
-}, ["pms-zone-rows"], { revalidate: CACHE_SECONDS, tags: ["pms-zone-rows"] });
+}, ["zone-rows"], { revalidate: CACHE_SECONDS });
 
-export const getZoneRows = cache(getCachedZoneRows);
+export const getZoneRows = cache((product = "PMS") => getCachedZoneRows(product));
 
-const getCachedSpreadRows = unstable_cache(async (): Promise<SpreadRow[]> => {
+const getCachedSpreadRows = unstable_cache(async (product: string): Promise<SpreadRow[]> => {
   const { rows } = await pool.query<SpreadRow>(
     `SELECT to_char(price_month, 'YYYY-MM-DD')  AS month,
             max_price_ngn                       AS max,
@@ -66,14 +63,14 @@ const getCachedSpreadRows = unstable_cache(async (): Promise<SpreadRow[]> => {
        FROM mart.price_spread
       WHERE product_code = $1
       ORDER BY price_month`,
-    [PRODUCT],
+    [product],
   );
   return rows;
-}, ["pms-spread-rows"], { revalidate: CACHE_SECONDS, tags: ["pms-spread-rows"] });
+}, ["spread-rows"], { revalidate: CACHE_SECONDS });
 
-export const getSpreadRows = cache(getCachedSpreadRows);
+export const getSpreadRows = cache((product = "PMS") => getCachedSpreadRows(product));
 
-const getCachedPersistenceRows = unstable_cache(async (): Promise<PersistenceRow[]> => {
+const getCachedPersistenceRows = unstable_cache(async (product: string): Promise<PersistenceRow[]> => {
   const { rows } = await pool.query<PersistenceRow>(
     `SELECT state_code                              AS code,
             state_name                              AS name,
@@ -84,9 +81,9 @@ const getCachedPersistenceRows = unstable_cache(async (): Promise<PersistenceRow
        FROM mart.persistence_12m
       WHERE product_code = $1
       ORDER BY months_top5 DESC, months_bottom5, state_code`,
-    [PRODUCT],
+    [product],
   );
   return rows;
-}, ["pms-persistence-rows"], { revalidate: CACHE_SECONDS, tags: ["pms-persistence-rows"] });
+}, ["persistence-rows"], { revalidate: CACHE_SECONDS });
 
-export const getPersistenceRows = cache(getCachedPersistenceRows);
+export const getPersistenceRows = cache((product = "PMS") => getCachedPersistenceRows(product));

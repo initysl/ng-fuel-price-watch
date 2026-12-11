@@ -3,17 +3,21 @@
 Usage: python -m pipeline.extract
 """
 
+import argparse
 import sys
 
 from pipeline.acquire import RawFileModifiedError, pending_files, verify_raw_file
 from pipeline.db import get_engine
-from pipeline.extract.excel import LayoutChangedError, extract_report
+from pipeline.extract.excel import LayoutChangedError, extract_product_report
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Inspect pending workbook extraction by product.")
+    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    args = parser.parse_args(argv)
     engine = get_engine()
     try:
-        pending = pending_files(engine)
+        pending = pending_files(engine, args.product)
     finally:
         engine.dispose()
 
@@ -21,7 +25,7 @@ def main() -> None:
     for f in pending:
         try:
             verify_raw_file(f.path, f.sha256)  # D3: never read a file that changed
-            r = extract_report(f.path)
+            r = extract_product_report(f.path, args.product)
         except (LayoutChangedError, RawFileModifiedError) as exc:
             failed += 1
             print(f"FAIL  {exc}")

@@ -123,25 +123,30 @@ def check_national_mean(states: pd.DataFrame, aggregates: pd.DataFrame) -> list[
 def check_zone_means(
     states: pd.DataFrame, aggregates: pd.DataFrame, zone_of: dict[str, str]
 ) -> list[Finding]:
-    """Zone means (from our own zone list) vs the published zones, current month only.
+    """Zone means (from our own zone list) vs every published zone/month value.
 
-    One zone off is a WARN (NBS made one real arithmetic mistake). Two or more off is an ERROR:
-    that pattern means state labels are misaligned.
+    One zone off in a month is a WARN (NBS made one real arithmetic mistake). Two or more off
+    in the same month is an ERROR: that pattern means state labels are misaligned.
     """
-    vintage = states["report_vintage"].iloc[0]
-    current = states[states["price_month"] == vintage]
-    computed = current.groupby(current["state_code"].map(zone_of))["avg_price_ngn"].mean()
-    published = aggregates[aggregates["level"] == "zone"].set_index("area")["avg_price_ngn"]
-    diff = (computed - published).abs().dropna()
-    off = diff[diff > config.PRICE_TOLERANCE + _EPS]
-    if off.empty:
+    published = aggregates[aggregates["level"] == "zone"]
+    lines: list[str] = []
+    most_off_in_month = 0
+    for month in sorted(states["price_month"].unique()):
+        month_states = states[states["price_month"] == month]
+        computed = month_states.groupby(month_states["state_code"].map(zone_of))["avg_price_ngn"].mean()
+        month_published = published[published["price_month"] == month].set_index("area")["avg_price_ngn"]
+        off = (computed - month_published).abs().dropna()
+        off = off[off > config.PRICE_TOLERANCE + _EPS]
+        most_off_in_month = max(most_off_in_month, len(off))
+        lines.extend(
+            f"  {month:%b-%Y} · {zone}: mean of states {computed[zone]:,.2f}, "
+            f"published {month_published[zone]:,.2f}"
+            for zone in off.index
+        )
+    if not lines:
         return []
-    lines = [
-        f"  {zone}: mean of states {computed[zone]:,.2f}, published {published[zone]:,.2f}"
-        for zone in off.index
-    ]
-    severity = ERROR if len(off) >= config.ZONE_MISMATCH_ERROR_AT else WARN
-    message = f"{len(off)} zone average(s) differ from the mean of their states:\n" + _capped(lines)
+    severity = ERROR if most_off_in_month >= config.ZONE_MISMATCH_ERROR_AT else WARN
+    message = f"{len(lines)} zone/month average(s) differ from the mean of their states:\n" + _capped(lines)
     return [Finding("zone_mean", severity, message)]
 
 

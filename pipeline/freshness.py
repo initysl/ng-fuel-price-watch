@@ -71,9 +71,11 @@ def read_latest_report_month(engine, product: str = "PMS") -> dt.date | None:
         return conn.execute(sql, {"product": product}).scalar_one()
 
 
-def run_freshness(engine, today: dt.date, *, force: bool = False) -> Freshness:
+def run_freshness(
+    engine, today: dt.date, *, product: str = "PMS", force: bool = False
+) -> Freshness:
     """Check, log, and email if an alert is due. Safe to call from the flow every run."""
-    check = check_freshness(read_latest_report_month(engine), today)
+    check = check_freshness(read_latest_report_month(engine, product), today)
     if check.finding is not None:
         log.warning("%s", check.finding.message)
         if check.alert_due or force:
@@ -83,13 +85,14 @@ def run_freshness(engine, today: dt.date, *, force: bool = False) -> Freshness:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Warn if NBS has gone quiet.")
+    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
     parser.add_argument("--force", action="store_true", help="email even if an alert isn't due")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     engine = get_engine()
     try:
-        check = run_freshness(engine, dt.date.today(), force=args.force)
+        check = run_freshness(engine, dt.date.today(), product=args.product, force=args.force)
     finally:
         engine.dispose()
     print(check.finding.message if check.finding else "Fresh: no report is overdue.")

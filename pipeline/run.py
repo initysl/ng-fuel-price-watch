@@ -18,7 +18,7 @@ from sqlalchemy import text
 
 from pipeline.acquire import RawFileModifiedError, pending_files, verify_raw_file
 from pipeline.db import get_engine
-from pipeline.extract.excel import extract_report
+from pipeline.extract.excel import extract_product_report
 from pipeline.load import load_report, mark_failed
 from pipeline.results import (
     FAILED,
@@ -30,9 +30,6 @@ from pipeline.results import (
 )
 from pipeline.transform import transform_report
 from pipeline.validate import ERROR, WARN, has_errors, validate_report
-
-PRODUCT = "PMS"
-
 
 def read_aliases(engine) -> dict[str, str]:
     """Normalised alias -> state_code, read once per run."""
@@ -55,7 +52,7 @@ def read_state_names(engine) -> dict[str, str]:
         return {r["state_code"]: r["state_name"] for r in rows}
 
 
-def read_earlier_editions(engine, pending) -> pd.DataFrame:
+def read_earlier_editions(engine, pending, product: str) -> pd.DataFrame:
     """State rows already loaded from OTHER files, up to this file's report month.
 
     The revision rule compares this file with them. Same-vintage rows from another file are
@@ -72,22 +69,22 @@ def read_earlier_editions(engine, pending) -> pd.DataFrame:
            AND source_file_id <> :file_id
         """
     )
-    params = {"product": PRODUCT, "vintage": pending.report_vintage, "file_id": pending.file_id}
+    params = {"product": product, "vintage": pending.report_vintage, "file_id": pending.file_id}
     with engine.connect() as conn:
         rows = conn.execute(sql, params).all()
     return pd.DataFrame(rows, columns=["state_code", "price_month", "avg_price_ngn"])
 
 
-def run_file(pending, aliases, zone_of, earlier):
+def run_file(pending, aliases, zone_of, earlier, product: str):
     """One file through every step before the load. Returns (transformed, findings)."""
     verify_raw_file(pending.path, pending.sha256)  # the file must still match its logged hash
-    report = extract_report(pending.path)
+    report = extract_product_report(pending.path, product)
     if report.report_month != pending.report_vintage:
         raise ValueError(
             f"{pending.file_name}: header month is {report.report_month} but acquire "
             f"logged {pending.report_vintage}"
         )
-    result = transform_report(report, aliases, product_code=PRODUCT, source_file_id=pending.file_id)
+    result = transform_report(report, aliases, product_code=product, source_file_id=pending.file_id)
     findings = validate_report(result.states, result.aggregates, zone_of=zone_of, earlier=earlier)
     return result, findings
 
@@ -114,13 +111,13 @@ def fail(engine, pending, message: str, *, dry_run: bool) -> FileOutcome:
     return failed_outcome(pending, message)
 
 
-def process(engine, *, dry_run: bool) -> RunResult:
+def process(engine, *, dry_run: bool, product: str = "PMS") -> RunResult:
     aliases, zone_of = read_aliases(engine), read_zone_of(engine)
     state_names = read_state_names(engine)
 
     # Oldest report month first: the history rules compare each file with the ones before it.
     files = sorted(
-        pending_files(engine),
+        pending_files(engine, product),
         key=lambda f: (f.report_vintage is None, f.report_vintage or date.min),
     )
     if not files:
@@ -135,9 +132,9 @@ def process(engine, *, dry_run: bool) -> RunResult:
             break
 
         # In a dry run nothing is loaded, so only files loaded by earlier runs are compared.
-        earlier = read_earlier_editions(engine, pending)
+        earlier = read_earlier_editions(engine, pending, product)
         try:
-            result, findings = run_file(pending, aliases, zone_of, earlier)
+            result, findings = run_file(pending, aliases, zone_of, earlier, product)
         except RawFileModifiedError as exc:
             # The file must be restored, not marked failed: leave its log row as it is.
             print(f"FAILED {pending.file_name}: {exc}")
@@ -191,13 +188,14 @@ def process(engine, *, dry_run: bool) -> RunResult:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Process every pending PMS file.")
+    parser = argparse.ArgumentParser(description="Process pending files for a supported product.")
     parser.add_argument("--dry-run", action="store_true", help="validate only; write nothing")
+    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
     args = parser.parse_args(argv)
 
     engine = get_engine()
     try:
-        result = process(engine, dry_run=args.dry_run)
+        result = process(engine, dry_run=args.dry_run, product=args.product)
     finally:
         engine.dispose()
     return 0 if result.ok else 1

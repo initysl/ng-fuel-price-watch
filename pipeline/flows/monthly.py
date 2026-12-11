@@ -12,6 +12,7 @@
 """
 
 import datetime as dt
+import argparse
 import subprocess
 import sys
 
@@ -35,7 +36,7 @@ class PipelineFailed(RuntimeError):
     """At least one file failed. Raised last, so the flow run is marked Failed."""
 
 
-def _acquire() -> str:
+def _acquire(product: str = "PMS") -> str:
     """Register newly dropped files by running the existing acquire command.
 
     A subprocess keeps this flow independent of acquire's internals: the command line is the
@@ -43,7 +44,7 @@ def _acquire() -> str:
     """
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "pipeline.acquire"],
+            [sys.executable, "-m", "pipeline.acquire", "--product", product],
             capture_output=True,
             text=True,
             timeout=ACQUIRE_TIMEOUT_SECONDS,
@@ -70,35 +71,35 @@ def _transient(task, task_run, state) -> bool:  # Prefect's signature for retry_
 
 
 @task(retries=2, retry_delay_seconds=[5, 30], retry_condition_fn=_transient, log_prints=True)
-def ingest_task() -> RunResult:
+def ingest_task(product: str = "PMS") -> RunResult:
     logger = get_run_logger()
-    logger.info("acquire output:\n%s", _acquire() or "(none)")
+    logger.info("acquire output:\n%s", _acquire(product) or "(none)")
     engine = get_engine()
     try:
-        return process(engine, dry_run=False)
+        return process(engine, dry_run=False, product=product)
     finally:
         engine.dispose()
 
 
 @task
-def freshness_task() -> None:
+def freshness_task(product: str = "PMS") -> None:
     """Warn if NBS has gone quiet. A failure here is logged, never allowed to fail the run."""
     logger = get_run_logger()
     try:
         engine = get_engine()
         try:
-            run_freshness(engine, dt.date.today())
+            run_freshness(engine, dt.date.today(), product=product)
         finally:
             engine.dispose()
     except Exception:
         logger.exception("Freshness check failed")
 
 
-@flow(name="pms-monthly", log_prints=True)
-def monthly_flow() -> RunResult:
+@flow(name="fuel-monthly", log_prints=True)
+def monthly_flow(product: str = "PMS") -> RunResult:
     logger = get_run_logger()
     try:
-        result = ingest_task()
+        result = ingest_task(product)
     except Exception as exc:  # anything that stopped the run before it could report on files
         stage = "acquire failed" if isinstance(exc, AcquireError) else "unexpected error"
         notify(build_error_email(stage, f"{type(exc).__name__}: {exc}"))
@@ -109,7 +110,7 @@ def monthly_flow() -> RunResult:
     else:
         logger.info("Nothing new.")
 
-    freshness_task()
+    freshness_task(product)
 
     if not result.ok:
         names = ", ".join(o.file_name for o in result.failed)
@@ -118,7 +119,10 @@ def monthly_flow() -> RunResult:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Acquire and ingest monthly NBS price reports.")
+    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    args = parser.parse_args()
     try:
-        monthly_flow()
+        monthly_flow(args.product)
     except Exception:  # already logged by Prefect and emailed above
         sys.exit(1)

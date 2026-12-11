@@ -31,7 +31,8 @@ function movementColor(value: number | null, limit: number): string {
   return `color-mix(in srgb, var(--nodata) ${tint}%, ${value > 0 ? "var(--up)" : "var(--down)"})`;
 }
 
-export function PriceMap({ rows }: { rows: PulseRow[] }) {
+export function PriceMap({ rows, product = "PMS" }: { rows: PulseRow[]; product?: "PMS" | "AGO" }) {
+  const productQuery = product === "AGO" ? "?product=AGO" : "";
   const months = useMemo(() => [...new Set(rows.map((row) => row.month))].sort(), [rows]);
   const series = useMemo(() => {
     const nationalByMonth = new Map<string, number>();
@@ -136,7 +137,7 @@ export function PriceMap({ rows }: { rows: PulseRow[] }) {
         max={Math.max(0, months.length - 1)}
         value={selectedIndex}
         onChange={(event) => selectIndex(Number(event.target.value))}
-        aria-label="Scrub the national petrol price history by month"
+        aria-label={`Scrub the ${product === "AGO" ? "diesel" : "petrol"} price history by month`}
         aria-valuetext={selectedLabel}
         disabled={months.length < 2}
       />
@@ -175,7 +176,7 @@ export function PriceMap({ rows }: { rows: PulseRow[] }) {
       {mode === "movement" && largestIncrease?.momPct !== null && largestIncrease?.momPct !== undefined && (
         <div className="pulse-insight" aria-live="polite">
           <span className="pulse-insight-label">Largest increase</span>
-          <Link href={`/state/${largestIncrease.code}`}>
+            <Link href={`/state/${largestIncrease.code}${productQuery}`}>
             {largestIncrease.name} <strong>{signedPercent(largestIncrease.momPct)}</strong>
           </Link>
         </div>
@@ -185,7 +186,7 @@ export function PriceMap({ rows }: { rows: PulseRow[] }) {
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label={`Nigeria state ${mode === "price" ? "price levels" : "monthly petrol price changes"} for ${selectedLabel}`}
+          aria-label={`Nigeria state ${mode === "price" ? "price levels" : `monthly ${product === "AGO" ? "diesel" : "petrol"} price changes`} for ${selectedLabel}`}
         >
           {shapes.features.map((feature) => {
             const { code, name } = feature.properties;
@@ -199,7 +200,7 @@ export function PriceMap({ rows }: { rows: PulseRow[] }) {
               ? `${naira(row.price)}${row.momPct === null ? "" : ` · ${signedPercent(row.momPct)} month-on-month`}`
               : "no data";
             return (
-              <Link key={code} href={`/state/${code}`} aria-label={`${name}: ${detail}`}>
+              <Link key={code} href={`/state/${code}${productQuery}`} aria-label={`${name}: ${detail}`}>
                 <path d={mapPath(feature) ?? ""} fill={fill}>
                   <title>{`${name}: ${detail}`}</title>
                 </path>

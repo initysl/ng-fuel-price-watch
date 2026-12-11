@@ -7,10 +7,11 @@ import { latestMonth, nationalSeries, rowsForMonth } from "@/lib/derive";
 import { naira } from "@/lib/format";
 import { getStateRows } from "@/lib/queries";
 import type { StateRow } from "@/lib/types";
+import { productCode, productFuelName, type ProductCode } from "@/lib/products";
 
 export const revalidate = 86400;
 
-function RankGroup({ title, hint, rows }: { title: string; hint: string; rows: StateRow[] }) {
+function RankGroup({ title, hint, rows, product }: { title: string; hint: string; rows: StateRow[]; product: ProductCode }) {
   return (
     <section className="rank-group" aria-label={title}>
       <div className="rank-heading">
@@ -21,7 +22,7 @@ function RankGroup({ title, hint, rows }: { title: string; hint: string; rows: S
         {rows.map((row, index) => (
           <li className="rank-row" key={row.code}>
             <span className="rank-number">{String(index + 1).padStart(2, "0")}</span>
-            <Link className="rank-name" href={`/state/${row.code}`}>
+            <Link className="rank-name" href={`/state/${row.code}${product === "AGO" ? "?product=AGO" : ""}`}>
               {row.name}
             </Link>
             <span className="rank-price">
@@ -54,14 +55,16 @@ function Metric({ label, value, note, icon }: {
   );
 }
 
-export default async function Home() {
-  const all = await getStateRows();
+export default async function Home({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const product = productCode((await searchParams).product);
+  const fuel = productFuelName(product);
+  const all = await getStateRows(product);
   const month = latestMonth(all);
   if (month === null) {
     return (
       <section className="page-head">
-        <p className="eyebrow">Nigeria · PMS market monitor</p>
-        <h1>Fuel prices, <em>in focus.</em></h1>
+        <p className="eyebrow">Nigeria · {product} market monitor</p>
+        <h1>{fuel[0].toUpperCase() + fuel.slice(1)} prices, <em>in focus.</em></h1>
         <p className="lede">
           No data has been loaded yet. Once the first NBS release is added, this space will map
           prices across all 36 states and the FCT.
@@ -85,8 +88,8 @@ export default async function Home() {
   return (
     <>
       <section className="page-head">
-        <p className="eyebrow">Nigeria · PMS market monitor</p>
-        <h1>Fuel prices, <em>in focus.</em></h1>
+        <p className="eyebrow">Nigeria · {product} market monitor</p>
+        <h1>{fuel[0].toUpperCase() + fuel.slice(1)} prices, <em>in focus.</em></h1>
         <p className="lede">
           A clearer view of what Nigerians pay across the country. Explore state averages, compare
           regions, and follow the monthly signal in NBS data.
@@ -95,7 +98,7 @@ export default async function Home() {
 
       <section
         className="metric-grid"
-        aria-label={`Key petrol price indicators for ${monthLabel(month)}`}
+        aria-label={`Key ${fuel} price indicators for ${monthLabel(month)}`}
       >
         <Metric
           label="National average"
@@ -137,6 +140,7 @@ export default async function Home() {
             </div>
           </div>
           <PriceMap
+            product={product}
             rows={all.map(({ code, name, month, price, national, momPct }) => ({
               code,
               name,
@@ -157,8 +161,8 @@ export default async function Home() {
             </div>
             <span className="panel-tag">Latest · {monthLabel(month)}</span>
           </div>
-          <RankGroup title="Highest averages" hint="most expensive" rows={top5} />
-          <RankGroup title="Lowest averages" hint="most affordable" rows={bottom5} />
+          <RankGroup title="Highest averages" hint="most expensive" rows={top5} product={product} />
+          <RankGroup title="Lowest averages" hint="most affordable" rows={bottom5} product={product} />
         </aside>
       </section>
 
@@ -169,13 +173,13 @@ export default async function Home() {
             <h2 id="trend-title">The national price signal</h2>
             <p>Monthly average across all 36 states and the FCT.</p>
           </div>
-          <Link className="text-link" href="/spread">
+          <Link className="text-link" href={`/spread${product === "AGO" ? "?product=AGO" : ""}`}>
             Explore price spread
           </Link>
         </div>
         <div className="trend-panel">
           <TrendChart
-            label="Line chart of the national average petrol price by month"
+            label={`Line chart of the national average ${fuel} price by month`}
             data={series.map((point) => ({ month: point.month, national: point.price }))}
             lines={[{ key: "national", label: "National average", color: "var(--series-one)" }]}
           />

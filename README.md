@@ -4,7 +4,7 @@
  
 A data pipeline that turns the National Bureau of Statistics (NBS) monthly petrol price reports into a clean, versioned, state-by-state price history.
  
-> **Status:** the PMS petrol pipeline, database marts and website are implemented. Diesel, kerosene and LPG ingestion are planned. See the [project guide](docs/PROJECT_GUIDE.md) for a plain-English walkthrough.
+> **Status:** PMS is live. AGO (diesel) now has a product-aware extractor, pipeline commands and a website selector; its downloaded history still needs a successful database backfill. DPK (kerosene) and LPG are planned. See the [project guide](docs/PROJECT_GUIDE.md) for a plain-English walkthrough.
 >
  
 <!-- Add a dashboard screenshot here when one is ready -->
@@ -172,8 +172,10 @@ Initial observations from the loaded data:
 - [x] PMS pipeline: acquire, extract, transform, validate and load
 - [x] PMS history, database marts and read-only website access
 - [x] Dashboard with state, zone and price-spread views
-- [ ] Add data pipelines for AGO (diesel), DPK (kerosene) and LPG (cooking gas), with product-specific extraction and validation
-- [ ] Add fuel selection and product-appropriate units to the website
+- [x] Add AGO (diesel) extraction, transformation, validation and product-aware scheduling
+- [x] Add a PMS/AGO selector to the website and product-specific CSV downloads
+- [ ] Validate and backfill the downloaded AGO report history into PostgreSQL
+- [ ] Add pipelines for DPK (kerosene) and LPG (cooking gas)
 ## Data and attribution
  
 Price data comes from the National Bureau of Statistics, Nigeria. This project is not affiliated with or endorsed by the NBS. Check the NBS terms of use before redistributing the data.

@@ -4,22 +4,28 @@ import { TrendChart } from '@/components/TrendChart';
 import { monthLabel } from '@/lib/dates';
 import { naira } from '@/lib/format';
 import { getPersistenceRows, getSpreadRows, getStateRows } from '@/lib/queries';
+import { productCode, productFuelName } from '@/lib/products';
 
 export const revalidate = 86400;
-export const metadata: Metadata = { title: 'How unequal are petrol prices?' };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ product?: string }> }): Promise<Metadata> {
+  const fuel = productFuelName(productCode((await searchParams).product));
+  return { title: `How unequal are ${fuel} prices?` };
+}
 
-export default async function Spread() {
+export default async function Spread({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const product = productCode((await searchParams).product);
+  const fuel = productFuelName(product);
   const [spread, persistence, states] = await Promise.all([
-    getSpreadRows(),
-    getPersistenceRows(),
-    getStateRows(),
+    getSpreadRows(product),
+    getPersistenceRows(product),
+    getStateRows(product),
   ]);
   if (spread.length === 0)
     return <p className='lede'>No data has been loaded yet.</p>;
 
   const name = new Map(states.map((s) => [s.code, s.name]));
   const link = (code: string) => (
-    <Link href={`/state/${code}`}>{name.get(code) ?? code}</Link>
+    <Link href={`/state/${code}${product === 'AGO' ? '?product=AGO' : ''}`}>{name.get(code) ?? code}</Link>
   );
   const recent = [...spread].reverse().slice(0, 12);
   const window = persistence[0]?.monthsInWindow ?? 12;
@@ -34,7 +40,7 @@ export default async function Spread() {
 
   return (
     <>
-      <h1>How unequal are petrol prices?</h1>
+      <h1>How unequal are {fuel} prices?</h1>
       <p className='lede'>
         The gap between the most and least expensive state each month. A
         widening gap points to supply or distribution problems rather than a
