@@ -13,7 +13,7 @@ from pipeline.extract.excel import LayoutChangedError, extract_product_report
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Inspect pending workbook extraction by product.")
-    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    parser.add_argument("--product", choices=("PMS", "AGO", "DPK"), default="PMS")
     args = parser.parse_args(argv)
     engine = get_engine()
     try:

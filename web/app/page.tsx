@@ -22,7 +22,7 @@ function RankGroup({ title, hint, rows, product }: { title: string; hint: string
         {rows.map((row, index) => (
           <li className="rank-row" key={row.code}>
             <span className="rank-number">{String(index + 1).padStart(2, "0")}</span>
-            <Link className="rank-name" href={`/state/${row.code}${product === "AGO" ? "?product=AGO" : ""}`}>
+            <Link className="rank-name" href={`/state/${row.code}${product === "PMS" ? "" : `?product=${product}`}`}>
               {row.name}
             </Link>
             <span className="rank-price">
@@ -173,7 +173,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <h2 id="trend-title">The national price signal</h2>
             <p>Monthly average across all 36 states and the FCT.</p>
           </div>
-          <Link className="text-link" href={`/spread${product === "AGO" ? "?product=AGO" : ""}`}>
+          <Link className="text-link" href={`/spread${product === "PMS" ? "" : `?product=${product}`}`}>
             Explore price spread
           </Link>
         </div>

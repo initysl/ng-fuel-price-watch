@@ -126,7 +126,7 @@ def monthly_flow(product: str = "PMS") -> RunResult:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Acquire and ingest monthly NBS price reports.")
-    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    parser.add_argument("--product", choices=("PMS", "AGO", "DPK"), default="PMS")
     args = parser.parse_args()
     try:
         monthly_flow(args.product)

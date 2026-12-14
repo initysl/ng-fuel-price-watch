@@ -43,7 +43,7 @@ export function SiteHeader() {
       <div className='wrap'>
         <div className='brand-lockup'>
           <Link
-            href={product === 'AGO' ? '/?product=AGO' : '/'}
+            href={product === 'PMS' ? '/' : `/?product=${product}`}
             className='brand-mark'
             aria-label='Fuel Price Watch home'
             title='Fuel Price Watch'
@@ -51,7 +51,7 @@ export function SiteHeader() {
             <PiGasPumpFill aria-hidden='true' />
           </Link>
           <Link
-            href={product === 'AGO' ? '/?product=AGO' : '/'}
+            href={product === 'PMS' ? '/' : `/?product=${product}`}
             className='brand'
             aria-label='Fuel Price Watch'
             title='Fuel Price Watch'
@@ -67,7 +67,7 @@ export function SiteHeader() {
             return (
               <Link
                 key={href}
-                href={`${href}${product === 'AGO' ? '?product=AGO' : ''}`}
+                href={`${href}${product === 'PMS' ? '' : `?product=${product}`}`}
                 aria-current={active ? 'page' : undefined}
               >
                 <Icon aria-hidden='true' />
@@ -94,6 +94,7 @@ export function SiteHeader() {
           >
             <option value='PMS'>{productLabel('PMS')}</option>
             <option value='AGO'>{productLabel('AGO')}</option>
+            <option value='DPK'>{productLabel('DPK')}</option>
           </select>
           <ThemeToggle />
         </div>

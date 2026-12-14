@@ -18,6 +18,9 @@ DATABASE_URL = os.getenv("DATABASE_URL", "")
 NBS_PMS_CATALOGUE_URL = (
     "https://microdata.nigerianstat.gov.ng/index.php/catalog/157/related-materials"
 )
+NBS_DPK_CATALOGUE_URL = (
+    "https://microdata.nigerianstat.gov.ng/index.php/catalog/159/related-materials"
+)
 
 
 EXPECTED_STATES = 37

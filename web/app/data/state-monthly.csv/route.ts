@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 
   const notes = [
     `# Nigeria Fuel Price Watch: average retail price of ${fuel} (${product}) by state and month, NGN per litre.`,
-    `# Source: National Bureau of Statistics (NBS), ${product === "AGO" ? "Automotive Gas Oil (Diesel) Price Watch" : "Premium Motor Spirit (Petrol) Price Watch"}. Cleaned and combined by this project; not endorsed by the NBS.`,
+    `# Source: National Bureau of Statistics (NBS), ${product === "AGO" ? "Automotive Gas Oil (Diesel) Price Watch" : product === "DPK" ? "National Household Kerosene Price Watch" : "Premium Motor Spirit (Petrol) Price Watch"}. Cleaned and combined by this project; not endorsed by the NBS.`,
     `# Latest report month: ${latest.slice(0, 7)}. File generated: ${new Date().toISOString().slice(0, 10)}.`,
     "# Prices and percentages are rounded to 2 decimals. rank_expensive 1 is the most expensive state that month.",
     "# Lines starting with # are notes. pandas: read_csv(url, comment='#'). R: read.csv(url, comment.char='#').",

@@ -258,7 +258,7 @@ def _warn_missing(engine: Engine, product: str, landing_dir: Path) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Register xlsx files dropped into landing/.")
-    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    parser.add_argument("--product", choices=("PMS", "AGO", "DPK"), default="PMS")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 

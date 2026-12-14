@@ -7,8 +7,9 @@ still needs to be built.
 
 The National Bureau of Statistics (NBS) publishes monthly fuel-price reports as spreadsheets.
 This project takes those spreadsheets, checks and cleans their data, stores a traceable history
-in PostgreSQL, and shows the results in a website. PMS petrol and AGO diesel are now loaded and
-available through the website product selector.
+in PostgreSQL, and shows the results in a website. PMS petrol and AGO diesel are loaded and
+available through the website product selector. DPK kerosene has a product-specific extractor and
+website path; its downloaded history is staged locally and still needs to be ingested.
 
 ```mermaid
 flowchart LR
@@ -131,14 +132,17 @@ uv sync
 uv run python -m pipeline.setup
 ```
 
-Place a new PMS or AGO workbook in `landing/raw/<pms-or-ago>/<YYYY-MM>/`, then register it and
-inspect the extraction. PMS remains the default product; pass `--product AGO` for diesel:
+Place a new workbook in `landing/raw/<product>/<YYYY-MM>/`, then register it and inspect the
+extraction. PMS remains the default product; pass `--product AGO` for diesel or `--product DPK` for
+kerosene:
 
 ```bash
 uv run python -m pipeline.acquire
 uv run python -m pipeline.extract
 uv run python -m pipeline.acquire --product AGO
 uv run python -m pipeline.extract --product AGO
+uv run python -m pipeline.acquire --product DPK
+uv run python -m pipeline.extract --product DPK
 ```
 
 To process pending reports without saving any prices, run a dry run. To save them, run the normal
@@ -149,8 +153,11 @@ uv run python -m pipeline.run --dry-run
 uv run python -m pipeline.run
 uv run python -m pipeline.run --product AGO --dry-run
 uv run python -m pipeline.run --product AGO
+uv run python -m pipeline.run --product DPK --dry-run
+uv run python -m pipeline.run --product DPK
 uv run python -m pipeline.flows.monthly
 uv run python -m pipeline.flows.monthly --product AGO
+uv run python -m pipeline.flows.monthly --product DPK
 ```
 
 Start the website from `web/` with `npm ci` followed by `npm run dev`.
@@ -163,12 +170,19 @@ and the published national and zone figures, and writes under product code `AGO`
 switch products from the header and keeps their queries and CSV downloads separate. Nineteen AGO
 reports are loaded: 2,109 state fact rows, 399 aggregate fact rows, and 31 months in the state
 mart from November 2023 through May 2026. The April 2026 report triggered a large-change warning
-for 30 states; it passed the hard validation rules and was retained with that warning. DPK
-(kerosene) and LPG (cooking gas) are not ingestable yet.
+for 30 states; it passed the hard validation rules and was retained with that warning.
 
-## Roadmap: add kerosene and LPG
+DPK (kerosene) now has an extractor for the NBS National Household Kerosene Price Watch. It reads
+the three litre columns and ignores the adjacent gallon table. Nineteen workbooks from November
+2024 through May 2026 were downloaded and staged under `landing/raw/dpk/`; they each contain all
+37 states and six zones, and all pass structural, price, national-mean and zone-mean checks. The
+October 2025 release raises a month-on-month warning for 22 states (large increases); it is retained
+as a warning for review, as with the existing PMS/AGO policy. DPK is selectable on the website,
+but its database history has not been loaded yet. LPG is still unimplemented.
 
-For the remaining products, Dual Purpose Kerosene (DPK) and LPG (cooking gas), the project needs to:
+## Roadmap: finish kerosene and add LPG
+
+To finish DPK and add LPG (cooking gas), the project needs to:
 
 - find and document the official NBS source reports, their release frequency, table layouts and
   coverage for each product;
@@ -185,6 +199,6 @@ For the remaining products, Dual Purpose Kerosene (DPK) and LPG (cooking gas), t
 - update the website so visitors can choose a fuel, see the correct unit and compare only
   compatible prices.
 
-The existing schema is designed to hold multiple products, but each source still needs its own
-verified ingestion rules. The current PMS rules should not be copied blindly to kerosene, LPG or
-diesel.
+The existing schema is designed to hold multiple products, but each source needs its own verified
+ingestion rules. The DPK rules now select litre values only; gallons are excluded because they use
+a different unit. LPG will need its own price units and validation limits.

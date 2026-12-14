@@ -8,6 +8,7 @@ import { FiPause, FiPlay } from "react-icons/fi";
 import states from "@/data/ng-states.json";
 import { monthLabel } from "@/lib/dates";
 import { naira } from "@/lib/format";
+import { productFuelName, type ProductCode } from "@/lib/products";
 import { legendGradient, position, priceColor } from "@/lib/scale";
 import type { StateRow } from "@/lib/types";
 
@@ -31,8 +32,9 @@ function movementColor(value: number | null, limit: number): string {
   return `color-mix(in srgb, var(--nodata) ${tint}%, ${value > 0 ? "var(--up)" : "var(--down)"})`;
 }
 
-export function PriceMap({ rows, product = "PMS" }: { rows: PulseRow[]; product?: "PMS" | "AGO" }) {
-  const productQuery = product === "AGO" ? "?product=AGO" : "";
+export function PriceMap({ rows, product = "PMS" }: { rows: PulseRow[]; product?: ProductCode }) {
+  const productQuery = product === "PMS" ? "" : `?product=${product}`;
+  const fuel = productFuelName(product);
   const months = useMemo(() => [...new Set(rows.map((row) => row.month))].sort(), [rows]);
   const series = useMemo(() => {
     const nationalByMonth = new Map<string, number>();
@@ -137,7 +139,7 @@ export function PriceMap({ rows, product = "PMS" }: { rows: PulseRow[]; product?
         max={Math.max(0, months.length - 1)}
         value={selectedIndex}
         onChange={(event) => selectIndex(Number(event.target.value))}
-        aria-label={`Scrub the ${product === "AGO" ? "diesel" : "petrol"} price history by month`}
+        aria-label={`Scrub the ${fuel} price history by month`}
         aria-valuetext={selectedLabel}
         disabled={months.length < 2}
       />
@@ -186,7 +188,7 @@ export function PriceMap({ rows, product = "PMS" }: { rows: PulseRow[]; product?
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label={`Nigeria state ${mode === "price" ? "price levels" : `monthly ${product === "AGO" ? "diesel" : "petrol"} price changes`} for ${selectedLabel}`}
+        aria-label={`Nigeria state ${mode === "price" ? "price levels" : `monthly ${fuel} price changes`} for ${selectedLabel}`}
         >
           {shapes.features.map((feature) => {
             const { code, name } = feature.properties;

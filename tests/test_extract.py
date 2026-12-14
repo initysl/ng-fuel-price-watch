@@ -8,7 +8,12 @@ import pytest
 
 from pipeline import config
 from pipeline.db import read_seed
-from pipeline.extract.excel import LayoutChangedError, extract_report
+from pipeline.extract.excel import (
+    LayoutChangedError,
+    extract_product_report,
+    extract_report,
+    read_report_month,
+)
 
 MAY, APR, MAY_25 = dt.date(2026, 5, 1), dt.date(2026, 4, 1), dt.date(2025, 5, 1)
 STATES = sorted(s["state_name"].replace("Federal Capital Territory", "Abuja")
@@ -140,6 +145,51 @@ def test_a_file_that_is_not_an_xlsx_raises_layout_changed(tmp_path):
     path.write_bytes(b"%PDF-1.7 saved with the wrong extension")
     with pytest.raises(LayoutChangedError, match="not a readable xlsx"):
         extract_report(path)
+
+
+def dpk_workbook() -> openpyxl.Workbook:
+    """A kerosene report with litre and gallon tables side by side."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "NHK tables"
+    ws.append(["LITRE"])
+    ws.append(
+        [
+            None,
+            "Average of Nov-24",
+            "Average of Oct-25",
+            "Average of Nov-25",
+            "MoM",
+            "YoY",
+            None,
+            None,
+            None,
+            "GALLON",
+        ]
+    )
+    ws.append(["North Central", 1000, 1500, 1600, None, None, None, None, None, 5000])
+    for k, state in enumerate(STATES, start=1):
+        ws.append([state, 900 + k, 1400 + k, 1500 + k, None, None, None, None, None, 6000 + k])
+    ws.append(["North East", 1100, 1600, 1700, None, None, None, None, None, 7000])
+    for zone in ("North West", "South East", "South South", "South West"):
+        ws.append([zone, 1200, 1700, 1800])
+    ws.append(["Average", 1000, 1500, 1600])
+    ws.append(["Highest state", None, None, None])
+    return wb
+
+
+def test_extracts_dpk_litre_columns_and_ignores_gallons(tmp_path):
+    path = save(dpk_workbook(), tmp_path, "NHK_NOVEMBER_2025.xlsx")
+
+    report = extract_product_report(path, "DPK")
+
+    assert read_report_month(path, "DPK") == dt.date(2025, 11, 1)
+    assert report.months == (dt.date(2024, 11, 1), dt.date(2025, 10, 1), dt.date(2025, 11, 1))
+    assert len(report.states) == 37
+    assert set(report.zones["zone_raw"]) == set(ZONES)
+    assert report.national.iloc[0, -1] == 1600
+    assert report.states.iloc[0, -1] == 1501
+    assert report.states.iloc[0, -1] < 6001  # gallon values must never enter the result
 
 
 REAL_PMS = config.LANDING_DIR / "pms"

@@ -8,7 +8,7 @@ export const revalidate = 86400;
 export const metadata: Metadata = { title: 'Data, method and limits' };
 
 const COLUMNS: [string, string][] = [
-  ['product_code', 'Fuel product code, such as PMS (petrol) or AGO (diesel).'],
+  ['product_code', 'Fuel product code, such as PMS (petrol), AGO (diesel) or DPK (kerosene).'],
   [
     'state_code',
     'ISO 3166-2 code, e.g. NG-LA for Lagos. NG-FC is the Federal Capital Territory.',
@@ -59,7 +59,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
 
       <h2>Download</h2>
       <p>
-        <a className='button' href={`/data/state-monthly.csv${product === 'AGO' ? '?product=AGO' : ''}`} download>
+        <a className='button' href={`/data/state-monthly.csv${product === 'PMS' ? '' : `?product=${product}`}`} download>
           Download all states, all months (CSV)
         </a>
       </p>
@@ -74,7 +74,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
         </li>
         <li>
           Source: National Bureau of Statistics, Nigeria,{' '}
-          <em>{product === 'AGO' ? 'Automotive Gas Oil (Diesel) Price Watch' : 'Premium Motor Spirit (Petrol) Price Watch'}</em>. Cleaned and
+          <em>{product === 'AGO' ? 'Automotive Gas Oil (Diesel) Price Watch' : product === 'DPK' ? 'National Household Kerosene Price Watch' : 'Premium Motor Spirit (Petrol) Price Watch'}</em>. Cleaned and
           combined here; not affiliated with or endorsed by the NBS. Please
           credit the NBS and link back to this site if you use the data.
         </li>

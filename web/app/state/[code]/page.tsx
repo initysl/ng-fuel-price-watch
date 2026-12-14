@@ -51,7 +51,7 @@ export default async function StatePage({ params, searchParams }: Params) {
   return (
     <>
       <p className="muted small">
-        <Link href={`/${product === "AGO" ? "?product=AGO" : ""}`}>Overview</Link> / {now.zone}
+        <Link href={`/${product === "PMS" ? "" : `?product=${product}`}`}>Overview</Link> / {now.zone}
       </p>
       <h1>{fuel[0].toUpperCase() + fuel.slice(1)} price in {now.name}</h1>
       <p className="lede">

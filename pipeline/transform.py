@@ -217,7 +217,7 @@ AGGREGATE_COLUMNS = [
 
 
 def build_aggregates(report, *, product_code: str, source_file_id: int) -> pd.DataFrame:
-    """Build the 9 rows for ``core.fact_fuel_price_aggregate``: 3 national + 6 zone."""
+    """Build national and zone rows for every month supplied by the report."""
     national = national_rows(report.national)
     zones = zone_rows(report.zones, report.report_month)
     stacked = pd.concat([national, zones], ignore_index=True)

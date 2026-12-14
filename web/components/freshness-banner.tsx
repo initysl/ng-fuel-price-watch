@@ -8,7 +8,7 @@ export function FreshnessBanner({
   latestByProduct,
   today,
 }: {
-  latestByProduct: { PMS: string | null; AGO: string | null };
+  latestByProduct: { PMS: string | null; AGO: string | null; DPK: string | null };
   today: string;
 }) {
   const searchParams = useSearchParams();

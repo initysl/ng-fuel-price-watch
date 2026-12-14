@@ -85,7 +85,7 @@ def run_freshness(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Warn if NBS has gone quiet.")
-    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    parser.add_argument("--product", choices=("PMS", "AGO", "DPK"), default="PMS")
     parser.add_argument("--force", action="store_true", help="email even if an alert isn't due")
     args = parser.parse_args(argv)
 

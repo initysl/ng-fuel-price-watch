@@ -25,7 +25,7 @@ export default async function Spread({ searchParams }: { searchParams: Promise<{
 
   const name = new Map(states.map((s) => [s.code, s.name]));
   const link = (code: string) => (
-    <Link href={`/state/${code}${product === 'AGO' ? '?product=AGO' : ''}`}>{name.get(code) ?? code}</Link>
+    <Link href={`/state/${code}${product === 'PMS' ? '' : `?product=${product}`}`}>{name.get(code) ?? code}</Link>
   );
   const recent = [...spread].reverse().slice(0, 12);
   const window = persistence[0]?.monthsInWindow ?? 12;

@@ -1,5 +1,6 @@
 import datetime as dt
 import io
+import re
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,32 @@ from openpyxl.utils import get_column_letter
 N_STATES = 37
 ZONES = {"north central", "north east", "north west", "south east", "south south", "south west"}
 MONTH_COLS = (1, 2, 3)  # B:D
+MONTH_NUMBERS = {
+    "jan": 1,
+    "january": 1,
+    "feb": 2,
+    "february": 2,
+    "mar": 3,
+    "march": 3,
+    "apr": 4,
+    "april": 4,
+    "may": 5,
+    "jun": 6,
+    "june": 6,
+    "jul": 7,
+    "july": 7,
+    "aug": 8,
+    "august": 8,
+    "sep": 9,
+    "sept": 9,
+    "september": 9,
+    "oct": 10,
+    "october": 10,
+    "nov": 11,
+    "november": 11,
+    "dec": 12,
+    "december": 12,
+}
 
 Rows = list[tuple]
 
@@ -29,7 +56,7 @@ class RawReport:
     months: tuple[dt.date, dt.date, dt.date]  # (M-12, M-1, M), first of month
     states: pd.DataFrame  # label_raw + one column per month: the 37 state rows
     national: pd.DataFrame  # same columns, one row: the AVERAGE row
-    zones: pd.DataFrame  # PMS: current month only; AGO: all report months
+    zones: pd.DataFrame  # PMS: current month only; AGO/DPK: all report months
 
     @property
     def report_month(self) -> dt.date:
@@ -118,6 +145,8 @@ def read_report_month(source: Path | bytes, product_code: str = "PMS") -> dt.dat
         i = find_header(rows)
     elif product_code.upper() == "AGO":
         i = find_ago_header(rows)
+    elif product_code.upper() == "DPK":
+        return _dpk_months(rows, "workbook")[2][-1]
     else:
         raise ValueError(f"No report-month reader for product {product_code!r}")
     return None if i is None else max(_month(rows[i][c]) for c in MONTH_COLS)
@@ -253,10 +282,130 @@ def extract_ago_report(path: Path) -> RawReport:
     )
 
 
+def _dpk_months(rows: Rows, name: str) -> tuple[int, list[int], tuple[dt.date, dt.date, dt.date]]:
+    """Locate the litre table and parse text month headings, excluding gallon columns."""
+    markers = [
+        (i, c)
+        for i, row in enumerate(rows)
+        for c, value in enumerate(row)
+        if _text(value) == "litre"
+    ]
+    if len(markers) != 1:
+        raise LayoutChangedError(f"{name}: expected one LITRE table marker, found {len(markers)}")
+    marker_row, start_col = markers[0]
+    header_row = marker_row + 1
+    if header_row >= len(rows):
+        raise LayoutChangedError(f"{name}: LITRE marker has no month header below it")
+
+    month_columns: list[int] = []
+    months: list[dt.date] = []
+    for col in range(start_col + 1, min(len(rows[header_row]), start_col + 9)):
+        value = _cell(rows[header_row], col)
+        if not isinstance(value, str) or not value.lower().startswith("average of"):
+            continue
+        match = re.search(r"average of\s+([A-Za-z]+)[- /](\d{2,4})", value, re.I)
+        if not match or match.group(1).lower() not in MONTH_NUMBERS:
+            raise LayoutChangedError(f"{name}: cannot parse litre month heading {value!r}")
+        year = int(match.group(2))
+        if year < 100:
+            year += 2000 if year < 70 else 1900
+        month = MONTH_NUMBERS[match.group(1).lower()]
+        month_columns.append(col)
+        months.append(dt.date(year, month, 1))
+
+    if len(month_columns) != 3:
+        raise LayoutChangedError(
+            f"{name}: expected 3 litre 'Average of' month columns, found {len(month_columns)}"
+        )
+    month_tuple = tuple(months)
+    vintage = month_tuple[-1]
+    expected = (_add_months(vintage, -12), _add_months(vintage, -1), vintage)
+    if month_tuple != expected:
+        shown = [f"{month:%b-%y}" for month in month_tuple]
+        raise LayoutChangedError(f"{name}: litre header months {shown} are not (M-12, M-1, M)")
+    return header_row, month_columns, month_tuple  # type: ignore[return-value]
+
+
+def extract_dpk_report(path: Path) -> RawReport:
+    """Read household kerosene litre tables; gallon columns and ranking sidebars are ignored."""
+    name = path.name
+    sheet, rows = load_sheet(path, name)
+    header, month_columns, months = _dpk_months(rows, name)
+    marker_col = next(c for c, value in enumerate(rows[header - 1]) if _text(value) == "litre")
+    national_rows = [
+        i for i in range(header + 1, len(rows)) if _text(_cell(rows[i], marker_col)) == "average"
+    ]
+    if len(national_rows) != 1:
+        raise LayoutChangedError(
+            f"{name}: expected one national Average row below litre headers, "
+            f"found {len(national_rows)}"
+        )
+    national_index = national_rows[0]
+    state_rows: list[list] = []
+    zone_rows: list[list] = []
+    for i in range(header + 1, national_index):
+        label = _cell(rows[i], marker_col)
+        normalized = _text(label)
+        if normalized is None:
+            continue
+        values = [
+            label,
+            *(
+                _require_value(
+                    _cell(rows[i], col),
+                    name,
+                    f"{get_column_letter(col + 1)}{i + 1} ({label})",
+                )
+                for col in month_columns
+            ),
+        ]
+        if normalized.replace("-", " ") in ZONES:
+            zone_rows.append(values)
+        else:
+            state_rows.append(values)
+
+    if len(state_rows) != N_STATES:
+        raise LayoutChangedError(
+            f"{name}: expected {N_STATES} state rows before national Average, "
+            f"found {len(state_rows)}"
+        )
+    zone_names = {(_text(row[0]) or "").replace("-", " ") for row in zone_rows}
+    if len(zone_rows) != len(ZONES) or zone_names != ZONES:
+        raise LayoutChangedError(
+            f"{name}: expected one row for each of 6 zones, found {[row[0] for row in zone_rows]}"
+        )
+
+    columns = ["label_raw", *months]
+    national = [
+        [
+            _cell(rows[national_index], marker_col),
+            *(
+                _require_value(
+                    _cell(rows[national_index], col),
+                    name,
+                    f"{get_column_letter(col + 1)}{national_index + 1} (Average)",
+                )
+                for col in month_columns
+            ),
+        ]
+    ]
+    return RawReport(
+        file_name=name,
+        sheet_name=sheet,
+        header_row=header + 1,
+        months=months,
+        states=pd.DataFrame(state_rows, columns=columns),
+        national=pd.DataFrame(national, columns=columns),
+        zones=pd.DataFrame(zone_rows, columns=["zone_raw", *months]),
+    )
+
+
 def extract_product_report(path: Path, product_code: str) -> RawReport:
     """Dispatch to the product-specific report reader."""
     if product_code.upper() == "PMS":
         return extract_report(path)
     if product_code.upper() == "AGO":
         return extract_ago_report(path)
+    if product_code.upper() == "DPK":
+        return extract_dpk_report(path)
     raise ValueError(f"No report extractor for product {product_code!r}")

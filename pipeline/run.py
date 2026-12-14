@@ -191,7 +191,7 @@ def process(engine, *, dry_run: bool, product: str = "PMS") -> RunResult:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Process pending files for a supported product.")
     parser.add_argument("--dry-run", action="store_true", help="validate only; write nothing")
-    parser.add_argument("--product", choices=("PMS", "AGO"), default="PMS")
+    parser.add_argument("--product", choices=("PMS", "AGO", "DPK"), default="PMS")
     args = parser.parse_args(argv)
 
     engine = get_engine()

@@ -23,10 +23,16 @@ export const metadata: Metadata = {
 export const revalidate = 86400;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  let latestByProduct: { PMS: string | null; AGO: string | null } = { PMS: null, AGO: null };
+  let latestByProduct: { PMS: string | null; AGO: string | null; DPK: string | null } = {
+    PMS: null, AGO: null, DPK: null,
+  };
   try {
-    const [pmsRows, agoRows] = await Promise.all([getStateRows("PMS"), getStateRows("AGO")]);
-    latestByProduct = { PMS: latestMonth(pmsRows), AGO: latestMonth(agoRows) };
+    const [pmsRows, agoRows, dpkRows] = await Promise.all([
+      getStateRows("PMS"), getStateRows("AGO"), getStateRows("DPK"),
+    ]);
+    latestByProduct = {
+      PMS: latestMonth(pmsRows), AGO: latestMonth(agoRows), DPK: latestMonth(dpkRows),
+    };
   } catch (error) {
     // Keep the freshness notice quiet when the database is temporarily unavailable.
     console.error("Could not load the latest report for the freshness notice.", error);
