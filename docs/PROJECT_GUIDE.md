@@ -7,9 +7,8 @@ still needs to be built.
 
 The National Bureau of Statistics (NBS) publishes monthly fuel-price reports as spreadsheets.
 This project takes those spreadsheets, checks and cleans their data, stores a traceable history
-in PostgreSQL, and shows the results in a website. PMS petrol and AGO diesel are loaded and
-available through the website product selector. DPK kerosene has a product-specific extractor and
-website path; its downloaded history is staged locally and still needs to be ingested.
+in PostgreSQL, and shows the results in a website. PMS petrol, AGO diesel and DPK kerosene are
+loaded and available through the website product selector.
 
 ```mermaid
 flowchart LR
@@ -172,17 +171,17 @@ reports are loaded: 2,109 state fact rows, 399 aggregate fact rows, and 31 month
 mart from November 2023 through May 2026. The April 2026 report triggered a large-change warning
 for 30 states; it passed the hard validation rules and was retained with that warning.
 
-DPK (kerosene) now has an extractor for the NBS National Household Kerosene Price Watch. It reads
-the three litre columns and ignores the adjacent gallon table. Nineteen workbooks from November
-2024 through May 2026 were downloaded and staged under `landing/raw/dpk/`; they each contain all
-37 states and six zones, and all pass structural, price, national-mean and zone-mean checks. The
-October 2025 release raises a month-on-month warning for 22 states (large increases); it is retained
-as a warning for review, as with the existing PMS/AGO policy. DPK is selectable on the website,
-but its database history has not been loaded yet. LPG is still unimplemented.
+DPK (kerosene) has an extractor for the NBS National Household Kerosene Price Watch. It reads the
+three litre columns and ignores the adjacent gallon table. Nineteen workbooks from November 2024
+through May 2026 are loaded: 2,109 state fact rows, 399 aggregate fact rows, and 31 months in the
+state mart from November 2023 through May 2026. Every report passed structural, price,
+national-mean and zone-mean checks. The October 2025 release raised a month-on-month warning for
+22 states (large increases); it was retained with the warning recorded in the raw validation
+issues table. DPK is selectable on the website. LPG is still unimplemented.
 
 ## Roadmap: finish kerosene and add LPG
 
-To finish DPK and add LPG (cooking gas), the project needs to:
+To add LPG (cooking gas), the project needs to:
 
 - find and document the official NBS source reports, their release frequency, table layouts and
   coverage for each product;
