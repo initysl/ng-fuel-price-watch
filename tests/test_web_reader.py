@@ -1,15 +1,9 @@
-"""web_reader: reads the mart views and nothing else. Needs the test database.
-
-Roles belong to the whole Postgres server, not to one database. So these tests never change the
-real web_reader's password (that would break the dev site on the same server). Permissions are
-checked with SET ROLE, and the password function is tested on a throwaway role.
-"""
+"""web_reader ACLs: reads the mart views and nothing else, without changing cluster roles."""
 
 import re
 
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import DBAPIError
 
 from pipeline import config
 from pipeline.db import MART_VIEWS, apply_marts, set_web_reader_password
@@ -21,16 +15,26 @@ def marts(engine):
     apply_marts(engine)
 
 
-def as_reader(engine, sql: str):
-    """Run one statement as web_reader. SET LOCAL ROLE ends with the transaction."""
-    with engine.begin() as conn:
-        conn.execute(text("SET LOCAL ROLE web_reader"))
-        return conn.execute(text(sql)).fetchall()
+def table_privilege(engine, table: str, privilege: str) -> bool:
+    """Inspect role ACLs directly; test DB owners may not be members of web_reader."""
+    with engine.connect() as conn:
+        return conn.execute(
+            text("SELECT has_table_privilege('web_reader', :table_name, :privilege)"),
+            {"table_name": table, "privilege": privilege},
+        ).scalar_one()
+
+
+def schema_privilege(engine, schema: str, privilege: str) -> bool:
+    with engine.connect() as conn:
+        return conn.execute(
+            text("SELECT has_schema_privilege('web_reader', :schema_name, :privilege)"),
+            {"schema_name": schema, "privilege": privilege},
+        ).scalar_one()
 
 
 @pytest.mark.parametrize("view", MART_VIEWS)
 def test_the_reader_can_select_from_every_mart_view(engine, view):
-    as_reader(engine, f"SELECT * FROM mart.{view} LIMIT 1")  # no permission error
+    assert table_privilege(engine, f"mart.{view}", "SELECT")
 
 
 @pytest.mark.parametrize(
@@ -38,22 +42,25 @@ def test_the_reader_can_select_from_every_mart_view(engine, view):
     ["core.dim_state", "core.fact_fuel_price_state", "raw.ingestion_log", "raw.validation_issue"],
 )
 def test_the_reader_cannot_read_core_or_raw(engine, table):
-    with pytest.raises(DBAPIError, match="permission denied"):
-        as_reader(engine, f"SELECT * FROM {table} LIMIT 1")
+    assert not table_privilege(engine, table, "SELECT")
 
 
 @pytest.mark.parametrize(
-    "statement",
+    ("object_name", "privilege", "schema"),
     [
-        "DELETE FROM core.fact_fuel_price_state",
-        "TRUNCATE core.fact_fuel_price_state",
-        "INSERT INTO core.dim_product VALUES ('XXX', 'x', 'x')",
-        "CREATE TABLE mart.sneaky (a int)",
+        ("core.fact_fuel_price_state", "DELETE", False),
+        ("core.fact_fuel_price_state", "TRUNCATE", False),
+        ("core.dim_product", "INSERT", False),
+        ("mart", "CREATE", True),
     ],
 )
-def test_the_reader_cannot_write(engine, statement):
-    with pytest.raises(DBAPIError, match="permission denied"):
-        as_reader(engine, statement)
+def test_the_reader_cannot_write(engine, object_name, privilege, schema):
+    granted = (
+        schema_privilege(engine, object_name, privilege)
+        if schema
+        else table_privilege(engine, object_name, privilege)
+    )
+    assert not granted
 
 
 def test_a_view_recreated_later_is_still_readable(engine):
@@ -61,7 +68,7 @@ def test_a_view_recreated_later_is_still_readable(engine):
         conn.execute(text("DROP VIEW mart.revisions"))  # nothing depends on it
     apply_marts(engine)  # recreates it; default privileges give the grant back
 
-    as_reader(engine, "SELECT * FROM mart.revisions LIMIT 1")
+    assert table_privilege(engine, "mart.revisions", "SELECT")
 
 
 def test_the_role_is_read_only_and_limited_by_default(engine):
