@@ -75,7 +75,9 @@ def _text(value) -> str | None:
     return " ".join(value.split()).lower() if isinstance(value, str) else None
 
 
-def _month(value: dt.datetime) -> dt.date:
+def _month(value: object) -> dt.date:
+    if not isinstance(value, dt.datetime):
+        raise LayoutChangedError(f"header month is not a datetime: {value!r}")
     return dt.date(value.year, value.month, 1)
 
 
